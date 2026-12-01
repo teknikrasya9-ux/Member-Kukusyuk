@@ -16,6 +16,9 @@ export interface UserProfile {
   full_name: string;
   email: string;
   phone_number?: string | null;
+  whatsapp?: string | null;
+  nim?: string | null;
+  pass_identifier?: string | null;
   campus_name?: string | null;
   faculty_lobby?: string | null;
   member_code?: string | null;
@@ -25,11 +28,78 @@ export interface UserProfile {
   vip_expires_at?: string | null;
   vip_month_count?: number;
   role?: 'member' | 'admin';
+  weight_kg?: number;
+  height_cm?: number;
+  activity_level?: string;
   daily_calorie_target?: number;
+  protein_target_g?: number;
+  carbs_target_g?: number;
+  fat_target_g?: number;
+  fiber_target_g?: number;
   reminder_lunch_enabled?: boolean;
   reminder_hydration_enabled?: boolean;
   reminder_weekly_report?: boolean;
   created_at?: string;
+}
+
+export interface FreeShippingTransaction {
+  id: string;
+  user_id: string;
+  delivered_at: string;
+  slot_label: string;
+  destination_title: string;
+  destination_sub: string;
+  menu_ordered: string;
+  original_fee: number;
+  vip_discount: number;
+  paid_fee: number;
+  status: string;
+}
+
+export interface DeliveryZone {
+  id: string;
+  name: string;
+  area_desc: string;
+  distance_km: string;
+  eta_label: string;
+  is_priority_hub: boolean;
+  is_kos_cluster?: boolean;
+  keywords: string[];
+}
+
+export interface AiStructuredCard {
+  menu_name?: string | null;
+  calories_kcal?: number | null;
+  protein_g?: number | null;
+  highlight_tag?: string | null;
+  tip?: string | null;
+  reminder_set?: string | null;
+}
+
+export interface AiChatMessage {
+  id: string;
+  user_id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  image_url?: string | null;
+  structured_card?: AiStructuredCard | null;
+  created_at: string;
+}
+
+export interface AiRecommendedMenu {
+  id: string;
+  title: string;
+  description: string;
+  image_url: string;
+  top_badge: string;
+  bottom_badge: string;
+  calories_kcal: number;
+  protein_g: number;
+  third_metric_label: string;
+  third_metric_value: string;
+  batch_package: 'Diet' | 'Balance' | 'Bulking';
+  sort_order: number;
+  is_active: boolean;
 }
 
 export interface VipPayment {
@@ -128,6 +198,7 @@ export interface NutritionLog {
   calories: number;
   protein_g: number;
   carbs_g: number;
+  fat_g?: number;
   fiber_g: number;
   meal_note?: string;
 }

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   UserProfile,
   VipTabId,
@@ -51,6 +51,7 @@ interface DetailTabsProps {
     meal_note: string;
   }) => Promise<void>;
   isLoggingNutrition: boolean;
+  preselectedBatchPkg?: 'Diet' | 'Balance' | 'Bulking';
 }
 
 const TabHeader: React.FC<{
@@ -118,6 +119,7 @@ export const DetailTabs: React.FC<DetailTabsProps> = ({
   nutritionLogs,
   onLogNutrition,
   isLoggingNutrition,
+  preselectedBatchPkg,
 }) => {
   const waAdminNumber = import.meta.env.VITE_WA_ADMIN_NUMBER || '6285640743918';
 
@@ -126,6 +128,12 @@ export const DetailTabs: React.FC<DetailTabsProps> = ({
     name: 'Balance',
     price: 27000,
   });
+
+  useEffect(() => {
+    if (preselectedBatchPkg === 'Diet') setSelectedPkg({ name: 'Diet', price: 20000 });
+    else if (preselectedBatchPkg === 'Bulking') setSelectedPkg({ name: 'Bulking', price: 33000 });
+    else if (preselectedBatchPkg === 'Balance') setSelectedPkg({ name: 'Balance', price: 27000 });
+  }, [preselectedBatchPkg]);
   const [boxQty, setBoxQty] = useState(1);
   const [campusLoc, setCampusLoc] = useState(profile.faculty_lobby || 'UNAIR Kampus B • Lobi FISIP');
   const [poNotes, setPoNotes] = useState('');

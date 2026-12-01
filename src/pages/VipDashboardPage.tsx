@@ -17,6 +17,8 @@ import { SidebarVip } from '../components/vip/SidebarVip';
 import { TopBarVip } from '../components/vip/TopBarVip';
 import { OverviewTab } from '../components/vip/OverviewTab';
 import { DetailTabs } from '../components/vip/DetailTabs';
+import { GratisOngkirTab } from '../components/vip/GratisOngkirTab';
+import { AsistenAiTab } from '../components/vip/AsistenAiTab';
 import { TermsModal } from '../components/TermsModal';
 
 const DEFAULT_BATCH_MENU: BatchPoMenu = {
@@ -194,6 +196,7 @@ export const VipDashboardPage: React.FC = () => {
   const [isClaimingBrainFood, setIsClaimingBrainFood] = useState(false);
   const [isDownloadingEbook, setIsDownloadingEbook] = useState(false);
   const [isLoggingNutrition, setIsLoggingNutrition] = useState(false);
+  const [preselectedBatchPkg, setPreselectedBatchPkg] = useState<'Diet' | 'Balance' | 'Bulking'>('Balance');
 
   // Toast State (Replaces native alert())
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'info' | 'error' } | null>(null);
@@ -241,7 +244,17 @@ export const VipDashboardPage: React.FC = () => {
             prof?.vip_expires_at || new Date(Date.now() + 28 * 24 * 60 * 60 * 1000).toISOString(),
           vip_month_count: prof?.vip_month_count || 1,
           role: isOfficialAdmin ? 'admin' : 'member',
-          daily_calorie_target: prof?.daily_calorie_target || 1800,
+          daily_calorie_target: prof?.daily_calorie_target || 1850,
+          protein_target_g: prof?.protein_target_g || 140,
+          carbs_target_g: prof?.carbs_target_g || 210,
+          fat_target_g: prof?.fat_target_g || 50,
+          fiber_target_g: prof?.fiber_target_g || 25,
+          weight_kg: prof?.weight_kg || 68,
+          height_cm: prof?.height_cm || 175,
+          activity_level: prof?.activity_level || 'Aktif + Gym 3x/mgg',
+          nim: prof?.nim || '042111333045',
+          pass_identifier: prof?.pass_identifier || 'PASS-SBY-VIP-88219',
+          whatsapp: prof?.whatsapp || prof?.phone_number || meta.phone_number || null,
           reminder_lunch_enabled: prof?.reminder_lunch_enabled ?? true,
           reminder_hydration_enabled: prof?.reminder_hydration_enabled ?? true,
           reminder_weekly_report: prof?.reminder_weekly_report ?? true,
@@ -477,6 +490,19 @@ export const VipDashboardPage: React.FC = () => {
     }
   };
 
+  const handleUpdateProfile = async (updates: Partial<UserProfile>) => {
+    setProfile((prev) => ({ ...prev, ...updates }));
+    try {
+      await supabase
+        .from('profiles')
+        .update(updates)
+        .eq('id', profile.id);
+      showToast('Profil nutrisi & target kalori berhasil disimpan!', 'success');
+    } catch {
+      showToast('Target nutrisi diperbarui secara lokal.', 'info');
+    }
+  };
+
   const handleDownloadEbook = async () => {
     setIsDownloadingEbook(true);
     try {
@@ -609,6 +635,24 @@ export const VipDashboardPage: React.FC = () => {
                 onDownloadEbook={handleDownloadEbook}
                 isDownloadingEbook={isDownloadingEbook}
               />
+            ) : activeTab === 'ongkir' ? (
+              <GratisOngkirTab
+                profile={profile}
+                onBackToOverview={() => setActiveTab('overview')}
+              />
+            ) : activeTab === 'ai' ? (
+              <AsistenAiTab
+                profile={profile}
+                nutritionLogs={nutritionLogs}
+                onUpdateProfile={handleUpdateProfile}
+                onToggleReminder={handleToggleReminder}
+                onOrderBatchPo={(pkg) => {
+                  setPreselectedBatchPkg(pkg);
+                  setActiveTab('batch-po');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                onBackToOverview={() => setActiveTab('overview')}
+              />
             ) : (
               <DetailTabs
                 activeTab={activeTab}
@@ -634,6 +678,7 @@ export const VipDashboardPage: React.FC = () => {
                 nutritionLogs={nutritionLogs}
                 onLogNutrition={handleLogNutrition}
                 isLoggingNutrition={isLoggingNutrition}
+                preselectedBatchPkg={preselectedBatchPkg}
               />
             )}
           </div>
