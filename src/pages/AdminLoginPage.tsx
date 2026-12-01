@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShieldCheck, Lock, Mail, Eye, EyeOff, AlertCircle, ArrowLeft, ArrowRight } from 'lucide-react';
-import { supabase, ADMIN_EMAIL } from '../lib/supabaseClient';
+import { supabase, ADMIN_EMAIL, isSupabaseConfigured } from '../lib/supabaseClient';
 
 export const AdminLoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -53,6 +53,7 @@ export const AdminLoginPage: React.FC = () => {
 
       // 2. Display exact Supabase error.message if login fails
       if (authError) {
+        console.error('Admin Login Error:', authError);
         setError(authError.message);
         return;
       }
@@ -98,7 +99,7 @@ export const AdminLoginPage: React.FC = () => {
       // 5. Navigate directly to /admin
       navigate('/admin', { replace: true });
     } catch (err: any) {
-      console.error('Admin login error:', err);
+      console.error('Admin Login Error:', err);
       setError(err?.message || String(err));
     } finally {
       setIsLoading(false);
@@ -109,16 +110,22 @@ export const AdminLoginPage: React.FC = () => {
     setError(null);
     setIsLoading(true);
     try {
-      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+      const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
           redirectTo: `${window.location.origin}/admin`,
         },
       });
       if (oauthError) {
+        console.error(oauthError);
         setError(oauthError.message);
+        return;
+      }
+      if (data?.url) {
+        window.location.href = data.url;
       }
     } catch (err: any) {
+      console.error(err);
       setError(err?.message || String(err));
     } finally {
       setIsLoading(false);
@@ -175,6 +182,16 @@ export const AdminLoginPage: React.FC = () => {
             Masukkan kredensial administrator resmi Kukusyuk untuk mengelola data keanggotaan.
           </p>
         </div>
+
+        {/* Env Warning Banner */}
+        {!isSupabaseConfigured && (
+          <div className="mb-4 p-4 rounded-xl bg-rose-600/25 border-2 border-rose-500 text-rose-100 text-xs font-bold flex items-start gap-2.5">
+            <AlertCircle className="w-5 h-5 shrink-0 text-rose-300 mt-0.5" />
+            <span>
+              Konfigurasi VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY belum terbaca di Vercel!
+            </span>
+          </div>
+        )}
 
         {/* Error Alert Box */}
         {error && (
@@ -268,9 +285,21 @@ export const AdminLoginPage: React.FC = () => {
           </div>
         </form>
 
-        <div className="mt-6 pt-4 border-t border-white/10 text-center">
+        <div className="mt-6 pt-4 border-t border-white/10 text-center space-y-1">
           <p className="text-[11px] text-neutral-500">
             Halaman ini diproteksi khusus tim operasional Kukusyuk: CampusFit.
+          </p>
+          <p className="text-[10px] font-mono text-neutral-400">
+            Host:{' '}
+            {import.meta.env.VITE_SUPABASE_URL
+              ? (() => {
+                  try {
+                    return new URL(import.meta.env.VITE_SUPABASE_URL).hostname;
+                  } catch {
+                    return 'URL_INVALID';
+                  }
+                })()
+              : 'BELUM TERSET'}
           </p>
         </div>
       </div>
