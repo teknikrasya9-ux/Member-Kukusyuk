@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Navbar } from './components/Navbar';
 import { ProtectedVipRoute } from './components/ProtectedVipRoute';
+import { AdminGuard } from './components/AdminGuard';
 import { AuthPage } from './pages/AuthPage';
 import { IntroductionPage } from './pages/IntroductionPage';
 import { PaymentPage } from './pages/PaymentPage';
@@ -37,22 +38,13 @@ export function App() {
           {/* Dedicated Admin Portal Routes */}
           <Route path="/admin/login" element={<AdminLoginPage />} />
           <Route
-            path="/admin"
+            path="/admin/*"
             element={
-              <ProtectedVipRoute requireAdmin>
+              <AdminGuard>
                 <AdminDashboardPage />
-              </ProtectedVipRoute>
+              </AdminGuard>
             }
           />
-          <Route
-            path="/admin/dashboard"
-            element={
-              <ProtectedVipRoute requireAdmin>
-                <AdminDashboardPage />
-              </ProtectedVipRoute>
-            }
-          />
-          <Route path="/admin/approvals" element={<Navigate to="/admin/dashboard" replace />} />
 
           {/* VIP Member Registration Flow */}
           <Route path="/introduction" element={<IntroductionPage />} />

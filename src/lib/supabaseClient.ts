@@ -13,7 +13,6 @@ export const isConfigured = Boolean(
 );
 
 export const ADMIN_EMAIL = 'fanshans99@gmail.com';
-export const ADMIN_PASSWORD = 'KingBalakung77';
 
 export const isStrictAdmin = (
   user?: { email?: string | null } | null,
@@ -32,6 +31,7 @@ export interface MockProfile {
   email: string;
   phone_number: string | null;
   job_status?: string;
+  role?: 'member' | 'admin';
   is_vip?: boolean;
   created_at: string;
 }
@@ -86,9 +86,9 @@ class MockAuthService {
       }
     });
 
-    // 2. Official Admin User
+    // 2. Official Admin User (mock fallback only)
     this.mockUsers.set(ADMIN_EMAIL, {
-      password: ADMIN_PASSWORD,
+      password: import.meta.env.VITE_ADMIN_DEV_PASSWORD || '',
       profile: {
         id: 'admin-fanshans-001',
         first_name: 'Farhan',
@@ -96,6 +96,7 @@ class MockAuthService {
         email: ADMIN_EMAIL,
         phone_number: '+6285640743918',
         job_status: 'Administrator',
+        role: 'admin',
         is_vip: true,
         created_at: new Date().toISOString(),
       }
@@ -870,24 +871,8 @@ if (isConfigured) {
   }
 }
 
-// Wrapper to guarantee Admin login works even if remote user isn't created in Supabase Auth dashboard yet
 const authProxy = {
   signInWithPassword: async (credentials: { email: string; password: string }) => {
-    // Check if admin credentials
-    if (credentials.email.trim().toLowerCase() === ADMIN_EMAIL.toLowerCase() && credentials.password === ADMIN_PASSWORD) {
-      if (realClient) {
-        try {
-          const res = await realClient.auth.signInWithPassword(credentials);
-          if (!res.error && res.data.user) {
-            return res;
-          }
-        } catch {
-          // fallback to local admin session
-        }
-      }
-      return mockAuthService.signInWithPassword(credentials);
-    }
-
     if (realClient) {
       return realClient.auth.signInWithPassword(credentials);
     }

@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShieldCheck, Lock, Mail, Eye, EyeOff, AlertCircle, ArrowLeft, ArrowRight } from 'lucide-react';
-import { supabase, ADMIN_EMAIL, ADMIN_PASSWORD } from '../lib/supabaseClient';
+import { supabase, ADMIN_EMAIL } from '../lib/supabaseClient';
 
 export const AdminLoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -12,32 +12,46 @@ export const AdminLoginPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
+  // Auto-redirect if already logged in as official admin
+  useEffect(() => {
+    let mounted = true;
+    const checkExistingSession = async () => {
+      try {
+        const { data } = await supabase.auth.getUser();
+        if (mounted && data?.user?.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
+          navigate('/admin', { replace: true });
+        }
+      } catch {
+        // ignore
+      }
+    };
+    checkExistingSession();
+    return () => {
+      mounted = false;
+    };
+  }, [navigate]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
     const emailTrimmed = email.trim().toLowerCase();
 
-    // 1. Strict validation: Only official admin email is allowed
-    if (emailTrimmed !== ADMIN_EMAIL.toLowerCase()) {
-      setError('Akses Ditolak: Hanya email Admin resmi yang diizinkan masuk.');
-      return;
-    }
-
-    if (!password || password !== ADMIN_PASSWORD) {
-      setError('Kata sandi admin tidak cocok.');
+    if (!emailTrimmed || !password) {
+      setError('Email dan kata sandi wajib diisi.');
       return;
     }
 
     setIsLoading(true);
 
     try {
-      // 2. Authenticate using supabase.auth.signInWithPassword
+      // a. Authenticate via Supabase Auth
       const { data, error: authError } = await supabase.auth.signInWithPassword({
         email: emailTrimmed,
         password: password,
       });
 
+      // b. Show error inside card if auth failed
       if (authError) {
         throw authError;
       }
@@ -46,31 +60,41 @@ export const AdminLoginPage: React.FC = () => {
         throw new Error('Sesi admin gagal dibuat.');
       }
 
-      // Ensure user_metadata and profiles.role reflect admin status
-      try {
-        await supabase.auth.updateUser({
-          data: { role: 'admin', is_vip: true, full_name: 'Admin Kukusyuk' },
-        });
-      } catch {
-        // non-blocking
+      // c. Verify official admin email
+      if (data.user.email?.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+        await supabase.auth.signOut();
+        setError('Akses ditolak: akun ini tidak terdaftar sebagai Administrator');
+        return;
       }
 
-      try {
-        await supabase
-          .from('profiles')
-          .upsert({
-            id: data.user.id,
-            email: emailTrimmed,
-            full_name: 'Admin Kukusyuk',
-            role: 'admin',
-            membership_status: 'active',
+      // d. Wait for profile fetch and ensure admin role is synced
+      const { data: profileData } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', data.user.id)
+        .single();
+
+      if (profileData?.role !== 'admin') {
+        try {
+          await supabase.auth.updateUser({
+            data: { role: 'admin', is_vip: true, full_name: profileData?.full_name || 'Admin Kukusyuk' },
           });
-      } catch {
-        // non-blocking
+          await supabase
+            .from('profiles')
+            .upsert({
+              id: data.user.id,
+              email: emailTrimmed,
+              full_name: profileData?.full_name || 'Admin Kukusyuk',
+              role: 'admin',
+              membership_status: 'active',
+            });
+        } catch {
+          // non-blocking
+        }
       }
 
-      // 3. Direct to Admin Dashboard
-      navigate('/admin/dashboard', { replace: true });
+      // e. Navigate directly to /admin
+      navigate('/admin', { replace: true });
     } catch (err: any) {
       console.error('Admin login error:', err);
       setError(err?.message || 'Email atau kata sandi admin tidak cocok. Periksa kembali.');
