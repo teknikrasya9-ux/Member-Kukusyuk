@@ -112,12 +112,20 @@ export const AdminDashboardPage: React.FC = () => {
   const handleApprove = async (subId: string) => {
     setActionLoading(subId);
     try {
-      const { data, error } = await supabase.rpc('admin_approve_vip', {
-        p_subscription_id: subId,
-        p_is_approved: true,
+      let res = await supabase.rpc('admin_verify_vip_payment', {
+        p_payment_id: subId,
+        p_decision: 'approved',
+        p_reason: null,
       });
 
-      if (error) throw error;
+      if (res.error) {
+        res = await supabase.rpc('admin_approve_vip', {
+          p_subscription_id: subId,
+          p_is_approved: true,
+        });
+      }
+
+      if (res.error) throw res.error;
 
       showToast(`Pendaftaran ${subId} berhasil disetujui! Status user kini VIP Aktif.`, 'success');
       await fetchData();
@@ -133,13 +141,21 @@ export const AdminDashboardPage: React.FC = () => {
     if (!rejectDialogId) return;
     setActionLoading(rejectDialogId);
     try {
-      const { data, error } = await supabase.rpc('admin_approve_vip', {
-        p_subscription_id: rejectDialogId,
-        p_is_approved: false,
-        p_rejection_reason: rejectionReason,
+      let res = await supabase.rpc('admin_verify_vip_payment', {
+        p_payment_id: rejectDialogId,
+        p_decision: 'rejected',
+        p_reason: rejectionReason,
       });
 
-      if (error) throw error;
+      if (res.error) {
+        res = await supabase.rpc('admin_approve_vip', {
+          p_subscription_id: rejectDialogId,
+          p_is_approved: false,
+          p_rejection_reason: rejectionReason,
+        });
+      }
+
+      if (res.error) throw res.error;
 
       showToast(`Pendaftaran ${rejectDialogId} telah ditolak.`, 'error');
       setRejectDialogId(null);

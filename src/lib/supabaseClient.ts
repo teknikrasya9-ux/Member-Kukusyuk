@@ -357,9 +357,9 @@ class MockAuthService {
   async rpc(functionName: string, params?: any) {
     await new Promise((r) => setTimeout(r, 300));
 
-    // 1. verify_promo_code
-    if (functionName === 'verify_promo_code') {
-      const rawCode = (params?.input_code || '').trim().toUpperCase();
+    // 1. verify_promo_code / validate_promo_code
+    if (functionName === 'verify_promo_code' || functionName === 'validate_promo_code') {
+      const rawCode = (params?.input_code || params?.p_code || '').trim().toUpperCase();
       const matched = this.promoCodes.find((p) => p.code === rawCode);
 
       if (matched && matched.currentUses < matched.maxUses) {
@@ -389,8 +389,8 @@ class MockAuthService {
       };
     }
 
-    // 2. submit_vip_subscription
-    if (functionName === 'submit_vip_subscription') {
+    // 2. submit_vip_subscription / submit_vip_payment
+    if (functionName === 'submit_vip_subscription' || functionName === 'submit_vip_payment') {
       try {
         const subscriptions: VipSubscription[] = JSON.parse(
           localStorage.getItem('campusfit_vip_subscriptions') || '[]'
@@ -468,11 +468,13 @@ class MockAuthService {
       }
     }
 
-    // 5. admin_approve_vip (Standard RPC requested)
-    if (functionName === 'admin_approve_vip' || functionName === 'approve_vip_subscription') {
+    // 5. admin_approve_vip / admin_verify_vip_payment
+    if (functionName === 'admin_approve_vip' || functionName === 'approve_vip_subscription' || functionName === 'admin_verify_vip_payment') {
       try {
-        const subId = params?.p_subscription_id;
-        const isApproved = params?.p_is_approved !== undefined ? Boolean(params.p_is_approved) : true;
+        const subId = params?.p_subscription_id || params?.p_payment_id;
+        const isApproved = params?.p_decision
+          ? params.p_decision === 'approved'
+          : (params?.p_is_approved !== undefined ? Boolean(params.p_is_approved) : true);
         const subscriptions: VipSubscription[] = JSON.parse(
           localStorage.getItem('campusfit_vip_subscriptions') || '[]'
         );
@@ -484,7 +486,7 @@ class MockAuthService {
             target.approved_at = new Date().toISOString();
           } else {
             target.status = 'rejected';
-            target.rejection_reason = params?.p_rejection_reason || 'Bukti transfer tidak valid.';
+            target.rejection_reason = params?.p_rejection_reason || params?.p_reason || 'Bukti transfer tidak valid.';
           }
           
           localStorage.setItem('campusfit_vip_subscriptions', JSON.stringify(subscriptions));
@@ -495,6 +497,7 @@ class MockAuthService {
             if (parsed.id === subId) {
               parsed.status = target.status;
               parsed.approved_at = target.approved_at;
+              parsed.rejection_reason = target.rejection_reason;
               localStorage.setItem('campusfit_current_subscription', JSON.stringify(parsed));
             }
           }
@@ -508,6 +511,59 @@ class MockAuthService {
           };
         }
         return { data: null, error: { message: 'Pengajuan tidak ditemukan.' } };
+      } catch (err: any) {
+        return { data: null, error: { message: err.message } };
+      }
+    }
+
+    // 6. book_batch_po_slot
+    if (functionName === 'book_batch_po_slot') {
+      try {
+        const bookings = JSON.parse(localStorage.getItem('campusfit_batch_po_bookings') || '[]');
+        const newBooking = {
+          id: 'PO-' + Math.floor(10000 + Math.random() * 90000),
+          user_id: this.currentSession?.user?.id || 'mock-user-123',
+          batch_id: params?.p_batch_id || 'batch-1',
+          batch_label: params?.p_batch_label || 'Batch Minggu Ke-3',
+          menu_title: params?.p_menu_title || 'Clean Protein Boost: Dada Ayam Kukus Herbal Jahe & Ubi Madu',
+          package_name: params?.p_package_name || 'Balance',
+          package_price: params?.p_package_price || 27000,
+          quantity: params?.p_quantity || 1,
+          campus_location: params?.p_campus_location || 'UNAIR Kampus B • Lobi FISIP',
+          notes: params?.p_notes || '',
+          status: 'confirmed',
+          created_at: new Date().toISOString(),
+        };
+        bookings.unshift(newBooking);
+        localStorage.setItem('campusfit_batch_po_bookings', JSON.stringify(bookings));
+        return { data: { success: true, booking: newBooking }, error: null };
+      } catch (err: any) {
+        return { data: null, error: { message: err.message } };
+      }
+    }
+
+    // 7. claim_monthly_brain_food
+    if (functionName === 'claim_monthly_brain_food') {
+      try {
+        const claims = JSON.parse(localStorage.getItem('campusfit_brain_food_claims') || '[]');
+        const now = new Date();
+        const claimMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        const userId = this.currentSession?.user?.id || 'mock-user-123';
+        const already = claims.find((c: any) => c.user_id === userId && c.claim_month === claimMonth);
+        if (already) {
+          return { data: { success: false, message: 'Sudah diklaim bulan ini.' }, error: null };
+        }
+        const newClaim = {
+          id: 'BF-' + Date.now(),
+          user_id: userId,
+          claim_month: claimMonth,
+          item_name: 'Omega-3 Brain Food Trail Mix',
+          status: 'claimed',
+          claimed_at: now.toISOString(),
+        };
+        claims.unshift(newClaim);
+        localStorage.setItem('campusfit_brain_food_claims', JSON.stringify(claims));
+        return { data: { success: true, claim: newClaim }, error: null };
       } catch (err: any) {
         return { data: null, error: { message: err.message } };
       }
@@ -552,78 +608,130 @@ class MockAuthService {
   // Mock table queries
   from(tableName: string) {
     const self = this;
-    return {
-      select(columns = '*') {
-        return {
-          eq(field: string, value: any) {
-            return {
-              async single() {
-                await new Promise((r) => setTimeout(r, 200));
-                if (tableName === 'profiles') {
-                  for (const [, userObj] of self.mockUsers) {
-                    if ((field === 'id' && userObj.profile.id === value) || (field === 'email' && userObj.profile.email === value)) {
-                      return { data: userObj.profile, error: null };
-                    }
-                  }
-                  if (self.currentSession && self.currentSession.user.id === value) {
-                    return {
-                      data: {
-                        id: self.currentSession.user.id,
-                        first_name: self.currentSession.user.user_metadata?.first_name || 'Budi',
-                        surname: self.currentSession.user.user_metadata?.surname || 'Santoso',
-                        email: self.currentSession.user.email || 'mahasiswa@campusfit.id',
-                        phone_number: self.currentSession.user.user_metadata?.phone_number || '+6281234567890',
-                        job_status: self.currentSession.user.user_metadata?.job_status || 'Mahasiswa',
-                        is_vip: self.currentSession.user.user_metadata?.is_vip || false,
-                        created_at: new Date().toISOString(),
-                      },
-                      error: null
-                    };
-                  }
-                }
-                return { data: null, error: { message: 'Row not found' } };
-              }
-            };
-          },
-          async then(resolve: any) {
-            await new Promise((r) => setTimeout(r, 200));
-            if (tableName === 'profiles') {
-              const list = Array.from(self.mockUsers.values()).map(u => u.profile);
-              resolve({ data: list, error: null });
-            } else if (tableName === 'vip_subscriptions') {
-              const subscriptions = JSON.parse(localStorage.getItem('campusfit_vip_subscriptions') || '[]');
-              resolve({ data: subscriptions, error: null });
-            } else {
-              resolve({ data: [], error: null });
-            }
+    const resolveRows = () => {
+      if (tableName === 'profiles') {
+        return Array.from(self.mockUsers.values()).map((u) => u.profile);
+      }
+      if (tableName === 'vip_subscriptions' || tableName === 'vip_payments') {
+        return JSON.parse(localStorage.getItem('campusfit_vip_subscriptions') || '[]');
+      }
+      if (tableName === 'batch_po_bookings') {
+        return JSON.parse(localStorage.getItem('campusfit_batch_po_bookings') || '[]');
+      }
+      if (tableName === 'brain_food_claims') {
+        return JSON.parse(localStorage.getItem('campusfit_brain_food_claims') || '[]');
+      }
+      if (tableName === 'nutrition_logs') {
+        return JSON.parse(localStorage.getItem('campusfit_nutrition_logs') || '[]');
+      }
+      if (tableName === 'voucher_usages') {
+        return JSON.parse(localStorage.getItem('campusfit_voucher_usages') || '[]');
+      }
+      return [];
+    };
+
+    const makeBuilder = (filters: Array<{ field: string; value: any }> = []) => {
+      const applyFilters = (rows: any[]) => {
+        return rows.filter((row) => filters.every((f) => row[f.field] === f.value));
+      };
+      const builder: any = {
+        eq(field: string, value: any) {
+          return makeBuilder([...filters, { field, value }]);
+        },
+        gte() {
+          return builder;
+        },
+        order() {
+          return builder;
+        },
+        limit() {
+          return builder;
+        },
+        async single() {
+          await new Promise((r) => setTimeout(r, 150));
+          const rows = applyFilters(resolveRows());
+          if (rows.length > 0) {
+            return { data: rows[0], error: null };
           }
-        };
+          if (tableName === 'profiles' && self.currentSession?.user) {
+            return {
+              data: {
+                id: self.currentSession.user.id,
+                full_name: self.currentSession.user.user_metadata?.full_name || 'Member VIP',
+                email: self.currentSession.user.email || '',
+                phone_number: self.currentSession.user.user_metadata?.phone_number || null,
+                membership_status: self.currentSession.user.user_metadata?.is_vip ? 'active' : 'free',
+                role: self.currentSession.user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase() ? 'admin' : 'member',
+                created_at: new Date().toISOString(),
+              },
+              error: null,
+            };
+          }
+          return { data: null, error: { message: 'Row not found' } };
+        },
+        async maybeSingle() {
+          const res = await builder.single();
+          if (res.error) return { data: null, error: null };
+          return res;
+        },
+        async then(resolve: any) {
+          await new Promise((r) => setTimeout(r, 150));
+          const rows = applyFilters(resolveRows());
+          resolve({ data: rows, error: null });
+        },
+      };
+      return builder;
+    };
+
+    return {
+      select(_columns = '*') {
+        return makeBuilder([]);
+      },
+      async insert(values: any) {
+        await new Promise((r) => setTimeout(r, 200));
+        const arr = Array.isArray(values) ? values : [values];
+        if (tableName === 'nutrition_logs') {
+          const logs = JSON.parse(localStorage.getItem('campusfit_nutrition_logs') || '[]');
+          const updated = [...arr, ...logs];
+          localStorage.setItem('campusfit_nutrition_logs', JSON.stringify(updated));
+        }
+        return { data: arr, error: null };
       },
       update(updates: any) {
         return {
           eq(field: string, value: any) {
-            return {
-              async single() {
-                await new Promise((r) => setTimeout(r, 300));
-                if (tableName === 'profiles') {
-                  for (const [, userObj] of self.mockUsers) {
-                    if ((field === 'id' && userObj.profile.id === value) || (field === 'email' && userObj.profile.email === value)) {
-                      Object.assign(userObj.profile, updates);
-                    }
-                  }
-                  if (self.currentSession?.user && (self.currentSession.user.id === value || self.currentSession.user.email === value)) {
-                    Object.assign(self.currentSession.user.user_metadata, updates);
-                    localStorage.setItem('campusfit_mock_session', JSON.stringify(self.currentSession));
+            const execUpdate = async () => {
+              await new Promise((r) => setTimeout(r, 200));
+              if (tableName === 'profiles') {
+                for (const [, userObj] of self.mockUsers) {
+                  if ((field === 'id' && userObj.profile.id === value) || (field === 'email' && userObj.profile.email === value)) {
+                    Object.assign(userObj.profile, updates);
                   }
                 }
-                return { data: updates, error: null };
+                if (self.currentSession?.user && (self.currentSession.user.id === value || self.currentSession.user.email === value)) {
+                  Object.assign(self.currentSession.user.user_metadata, updates);
+                  localStorage.setItem('campusfit_mock_session', JSON.stringify(self.currentSession));
+                }
               }
+              return { data: updates, error: null };
+            };
+            return {
+              single: execUpdate,
+              then: (resolve: any) => execUpdate().then(resolve),
             };
           }
         };
       },
       async upsert(values: any) {
-        await new Promise((r) => setTimeout(r, 300));
+        await new Promise((r) => setTimeout(r, 200));
+        if (tableName === 'nutrition_logs') {
+          const logs = JSON.parse(localStorage.getItem('campusfit_nutrition_logs') || '[]');
+          const item = Array.isArray(values) ? values[0] : values;
+          const idx = logs.findIndex((l: any) => l.log_date === item.log_date && l.user_id === item.user_id);
+          if (idx >= 0) logs[idx] = { ...logs[idx], ...item };
+          else logs.unshift({ id: 'log-' + Date.now(), ...item });
+          localStorage.setItem('campusfit_nutrition_logs', JSON.stringify(logs));
+        }
         return { data: values, error: null };
       }
     };

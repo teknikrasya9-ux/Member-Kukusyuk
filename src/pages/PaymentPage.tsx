@@ -48,36 +48,48 @@ export const PaymentPage: React.FC = () => {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Auto-fill from active user session
+  // Auto-fill from active user session & public.profiles (no dummy Budi Santoso)
   useEffect(() => {
     const loadUserProfile = async () => {
       const { data: userData } = await supabase.auth.getUser();
-      if (userData?.user) {
-        const u = userData.user;
-        const meta = u.user_metadata || {};
-        const name = meta.full_name || `${meta.first_name || ''} ${meta.surname || ''}`.trim();
-        setFullName(name || 'Budi Santoso');
-        
-        let phone = meta.phone_number || '';
-        if (phone && !phone.startsWith('+62')) {
-          phone = phone.startsWith('0') ? `+62${phone.substring(1)}` : `+62${phone}`;
-        }
-        setPhoneNumber(phone || '+6281234567890');
-        setActiveEmail(u.email || 'mahasiswa@campusfit.id');
-        setJobStatus(meta.job_status || 'Mahasiswa');
-      } else {
-        // Default sample values for easy testing
-        setFullName('Budi Santoso');
-        setPhoneNumber('+6281234567890');
-        setActiveEmail('mahasiswa@campusfit.id');
-        setJobStatus('Mahasiswa');
+      const user = userData?.user;
+      if (!user) {
+        navigate('/auth?redirect=payment', { replace: true });
+        return;
       }
+
+      let prof: any = null;
+      try {
+        const { data: profData } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', user.id)
+          .maybeSingle();
+        prof = profData;
+      } catch {
+        // ignore
+      }
+
+      const meta = user.user_metadata || {};
+      const name =
+        prof?.full_name ||
+        meta.full_name ||
+        `${meta.first_name || ''} ${meta.surname || ''}`.trim();
+      setFullName(name || '');
+
+      let phone = prof?.phone_number || meta.phone_number || '';
+      if (phone && !phone.startsWith('+62')) {
+        phone = phone.startsWith('0') ? `+62${phone.substring(1)}` : `+62${phone}`;
+      }
+      setPhoneNumber(phone || '+62');
+      setActiveEmail(prof?.email || user.email || '');
+      setJobStatus(prof?.job_status || meta.job_status || 'Mahasiswa');
     };
     loadUserProfile();
-  }, []);
+  }, [navigate]);
 
   // --------------------------------------------------------------------------
-  // LOGIKA RPC: VALIDASI KODE PROMO (verify_promo_code)
+  // LOGIKA RPC: VALIDASI KODE PROMO (validate_promo_code / verify_promo_code)
   // --------------------------------------------------------------------------
   const handleCheckPromo = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -93,10 +105,17 @@ export const PaymentPage: React.FC = () => {
     setPromoMessage('');
 
     try {
-      const { data, error } = await supabase.rpc('verify_promo_code', {
+      let res = await supabase.rpc('validate_promo_code', {
         input_code: inputCode,
       });
 
+      if (res.error) {
+        res = await supabase.rpc('verify_promo_code', {
+          input_code: inputCode,
+        });
+      }
+
+      const { data, error } = res;
       if (error || !data || data.length === 0) {
         setPromoStatus('invalid');
         setPromoMessage('Gagal memvalidasi kode promo.');
@@ -206,18 +225,45 @@ export const PaymentPage: React.FC = () => {
     setIsSubmitting(true);
 
     try {
+      const { data: userData } = await supabase.auth.getUser();
+      const userId = userData?.user?.id || 'member';
+      let uploadedProofPathOrUrl = paymentProofPreview;
+
+      if (paymentProofFile) {
+        const filePath = `${userId}/${Date.now()}.png`;
+        const { data: uploadData, error: uploadError } = await supabase.storage
+          .from('payment-proofs')
+          .upload(filePath, paymentProofFile);
+
+        if (!uploadError && uploadData?.path) {
+          uploadedProofPathOrUrl = uploadData.path;
+        }
+      }
+
       // Call server-side RPC function directly to prevent client-side price tampering
-      const { data, error } = await supabase.rpc('submit_vip_subscription', {
+      let res = await supabase.rpc('submit_vip_payment', {
         p_full_name: fullName.trim(),
         p_phone_number: phoneNumber.trim(),
         p_active_email: activeEmail.trim(),
         p_job_status: jobStatus,
         p_promo_code: appliedPromo,
-        p_payment_proof_url: paymentProofPreview, // Base64 or uploaded URL
+        p_payment_proof_url: uploadedProofPathOrUrl,
         p_amount: finalPrice,
       });
 
-      if (error) throw error;
+      if (res.error) {
+        res = await supabase.rpc('submit_vip_subscription', {
+          p_full_name: fullName.trim(),
+          p_phone_number: phoneNumber.trim(),
+          p_active_email: activeEmail.trim(),
+          p_job_status: jobStatus,
+          p_promo_code: appliedPromo,
+          p_payment_proof_url: uploadedProofPathOrUrl,
+          p_amount: finalPrice,
+        });
+      }
+
+      if (res.error) throw res.error;
 
       // Successfully submitted -> Navigate to /payment/waiting
       navigate('/payment/waiting');

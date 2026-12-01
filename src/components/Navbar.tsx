@@ -35,8 +35,8 @@ export const Navbar: React.FC = () => {
     fetchUserAndStatus();
   }, [location.pathname]);
 
-  // Don't render general navbar on dedicated admin portal pages
-  if (location.pathname.startsWith('/admin')) {
+  // Don't render general navbar on dedicated admin portal or VIP dashboard pages
+  if (location.pathname.startsWith('/admin') || location.pathname.startsWith('/dashboard')) {
     return null;
   }
 

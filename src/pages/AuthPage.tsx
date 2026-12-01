@@ -61,11 +61,30 @@ export const AuthPage: React.FC = () => {
     setCurrentUser(userObj);
 
     if (!isFromCheckout) {
-      // 1. If NOT from checkout -> Go to /introduction (if is_vip is false)
-      if (!userObj?.user_metadata?.is_vip) {
-        navigate('/introduction');
+      // Check profile membership_status in Supabase
+      try {
+        const { data: prof } = await supabase
+          .from('profiles')
+          .select('membership_status, role')
+          .eq('id', userObj.id)
+          .maybeSingle();
+
+        if (prof?.role === 'admin') {
+          navigate('/admin/dashboard');
+          return;
+        }
+        if (prof?.membership_status && prof.membership_status !== 'free') {
+          navigate('/dashboard');
+          return;
+        }
+      } catch {
+        // fallback below
+      }
+
+      if (userObj?.user_metadata?.is_vip) {
+        navigate('/dashboard');
       } else {
-        setRedirectedTo('home');
+        navigate('/introduction');
       }
       return;
     }
@@ -89,8 +108,8 @@ export const AuthPage: React.FC = () => {
     }
 
     if (phoneNumber && phoneNumber.trim() !== '') {
-      // Phone is already registered -> direct to checkout
-      setRedirectedTo('checkout');
+      // Phone is already registered -> direct to payment/checkout
+      navigate('/payment');
     } else {
       // Phone is missing -> trigger WhatsApp interceptor modal
       setIsWhatsAppModalOpen(true);
