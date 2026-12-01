@@ -45,29 +45,31 @@ export const AdminLoginPage: React.FC = () => {
     setIsLoading(true);
 
     try {
-      // a. Authenticate via Supabase Auth
+      // 1. Authenticate directly via Supabase Auth
       const { data, error: authError } = await supabase.auth.signInWithPassword({
-        email: emailTrimmed,
-        password: password,
+        email: email.trim(),
+        password,
       });
 
-      // b. Show error inside card if auth failed
+      // 2. Display exact Supabase error.message if login fails
       if (authError) {
-        throw authError;
+        setError(authError.message);
+        return;
       }
 
       if (!data.user) {
-        throw new Error('Sesi admin gagal dibuat.');
+        setError('Sesi admin gagal dibuat.');
+        return;
       }
 
-      // c. Verify official admin email
+      // 3. Verify official admin email
       if (data.user.email?.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
         await supabase.auth.signOut();
         setError('Akses ditolak: akun ini tidak terdaftar sebagai Administrator');
         return;
       }
 
-      // d. Wait for profile fetch and ensure admin role is synced
+      // 4. Fetch public.profiles for data.user.id and ensure admin role
       const { data: profileData } = await supabase
         .from('profiles')
         .select('*')
@@ -83,7 +85,7 @@ export const AdminLoginPage: React.FC = () => {
             .from('profiles')
             .upsert({
               id: data.user.id,
-              email: emailTrimmed,
+              email: data.user.email,
               full_name: profileData?.full_name || 'Admin Kukusyuk',
               role: 'admin',
               membership_status: 'active',
@@ -93,11 +95,31 @@ export const AdminLoginPage: React.FC = () => {
         }
       }
 
-      // e. Navigate directly to /admin
+      // 5. Navigate directly to /admin
       navigate('/admin', { replace: true });
     } catch (err: any) {
       console.error('Admin login error:', err);
-      setError(err?.message || 'Email atau kata sandi admin tidak cocok. Periksa kembali.');
+      setError(err?.message || String(err));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleGoogleAdminLogin = async () => {
+    setError(null);
+    setIsLoading(true);
+    try {
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/admin`,
+        },
+      });
+      if (oauthError) {
+        setError(oauthError.message);
+      }
+    } catch (err: any) {
+      setError(err?.message || String(err));
     } finally {
       setIsLoading(false);
     }
@@ -227,6 +249,21 @@ export const AdminLoginPage: React.FC = () => {
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
+            </button>
+
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={handleGoogleAdminLogin}
+              className="mt-3 w-full bg-white/10 hover:bg-white/15 border border-white/20 text-white font-semibold text-xs rounded-xl py-2.5 px-4 transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+            >
+              <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="#EA4335"
+                  d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.8-5.5 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.6-2.5C16.8 3.3 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z"
+                />
+              </svg>
+              <span>Masuk dengan Google (Khusus Admin)</span>
             </button>
           </div>
         </form>
