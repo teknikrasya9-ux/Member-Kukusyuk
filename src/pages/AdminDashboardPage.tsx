@@ -1,736 +1,464 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-  Users, 
-  Crown, 
-  Clock, 
-  DollarSign, 
-  Search, 
-  Filter, 
-  RotateCw, 
-  LogOut, 
-  CheckCircle2, 
-  XCircle, 
-  MessageCircle, 
-  Eye, 
-  ShieldCheck, 
-  Download, 
-  X, 
-  AlertCircle,
-  ExternalLink,
-  ChevronDown
+import {
+  ArrowRight,
+  Flame,
+  LayoutGrid,
+  LogOut,
+  Menu,
+  Settings,
+  ShieldCheck,
+  Star,
+  Truck,
+  UserCheck,
+  Utensils,
+  X,
 } from 'lucide-react';
-import { supabase, VipSubscription, ADMIN_EMAIL } from '../lib/supabaseClient';
+import { supabase, VipSubscription } from '../lib/supabaseClient';
+import {
+  AdminAuditLog,
+  AdminFinanceStats,
+  AiRecommendedMenu,
+  BatchPoItem,
+  BatchPoMenu,
+  BatchPoOrder,
+  BrainFoodClaim,
+  DeliveryZone,
+  DropoffDelivery,
+  DropoffTracker,
+  EbookItem,
+  SystemSettings,
+  UserProfile,
+  VipPromoCode,
+} from '../types/vip';
+import { AdminOverviewTab } from '../components/admin/AdminOverviewTab';
+import { AdminMasterControlTab } from '../components/admin/AdminMasterControlTab';
+import { AdminBatchPoTab } from '../components/admin/AdminBatchPoTab';
+import { AdminDropoffTab } from '../components/admin/AdminDropoffTab';
+import { AdminMembersTab } from '../components/admin/AdminMembersTab';
+import { AdminSystemCmsTab } from '../components/admin/AdminSystemCmsTab';
+
+type AdminModuleId =
+  | 'overview'
+  | 'master'
+  | 'batch-po'
+  | 'dropoff'
+  | 'members'
+  | 'system';
+
+const DEFAULT_SETTINGS: SystemSettings = {
+  id: 'global',
+  orders_open: true,
+  maintenance_mode: false,
+  maintenance_message: 'Sistem sedang dalam pemeliharaan terjadwal. Kami akan segera kembali.',
+  vip_normal_price: 60000,
+  vip_promo_price: 50000,
+  wa_admin_number: '6285640743918',
+  wa_vip_group_url: 'https://chat.whatsapp.com/kukusyuk-vip-sby',
+  announcement_banner: 'Batch PO #43 dibuka! Gratis Ongkir Se-Surabaya untuk seluruh Member VIP.',
+  feature_flags: {
+    ongkir: true,
+    ai: true,
+    promo: true,
+    'batch-po': true,
+    ebook: true,
+    dropoff: true,
+    'brain-food': true,
+    tracker: true,
+  },
+};
+
+const DEFAULT_FINANCE_STATS: AdminFinanceStats = {
+  total_vip_revenue: 74100000,
+  month_vip_revenue: 3100000,
+  promo_50k_count: 58,
+  normal_60k_count: 4,
+  total_batch_revenue: 14250000,
+  active_vip_count: 1482,
+  pending_count: 0,
+  monthly_chart: [
+    { month: 'Jun', revenue: 1450000, count: 29 },
+    { month: 'Jul', revenue: 1850000, count: 37 },
+    { month: 'Agu', revenue: 2150000, count: 43 },
+    { month: 'Sep', revenue: 2600000, count: 52 },
+    { month: 'Okt', revenue: 2950000, count: 59 },
+    { month: 'Nov', revenue: 3100000, count: 62 },
+  ],
+};
+
+const DEFAULT_EBOOK: EbookItem = {
+  id: 'ebook-1',
+  title: 'Hack Makanan Kos: Panduan Resep Sehat',
+  description: 'Panduan lengkap 65+ resep makanan sehat tinggi protein & hemat kantong.',
+  version_label: 'E-Book Eksklusif VIP Edition v2.4',
+  file_size_label: '48 MB',
+  pages_count: 142,
+  cover_url: '',
+  storage_path: 'hack-makanan-kos-v2.4.pdf',
+  chapters: [],
+};
+
+const NAV_ITEMS: Array<{ id: AdminModuleId; label: string; icon: React.FC<{ className?: string }> }> = [
+  { id: 'overview', label: 'Dashboard Overview', icon: LayoutGrid },
+  { id: 'master', label: 'Master Kontrol 8 Fitur VIP', icon: Star },
+  { id: 'batch-po', label: 'Manajemen Batch PO & Menu', icon: Utensils },
+  { id: 'dropoff', label: 'Monitoring Drop-off Kurir', icon: Truck },
+  { id: 'members', label: 'Verifikasi Klaim & Member', icon: UserCheck },
+  { id: 'system', label: 'Pengaturan Sistem & Konten', icon: Settings },
+];
 
 export const AdminDashboardPage: React.FC = () => {
   const navigate = useNavigate();
 
-  // Authentication Guard State
-  const [isVerifyingAuth, setIsVerifyingAuth] = useState(true);
-  const [adminUser, setAdminUser] = useState<any>(null);
+  const [activeModule, setActiveModule] = useState<AdminModuleId>('master');
+  const [masterSubTab, setMasterSubTab] = useState<'verifikasi' | 'promo' | 'preview'>('verifikasi');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Data State
-  const [subscriptions, setSubscriptions] = useState<VipSubscription[]>([]);
-  const [profilesCount, setProfilesCount] = useState<number>(0);
-  const [isLoading, setIsLoading] = useState(false);
-  const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [stats, setStats] = useState<AdminFinanceStats>(DEFAULT_FINANCE_STATS);
+  const [payments, setPayments] = useState<VipSubscription[]>([]);
+  const [promoCodes, setPromoCodes] = useState<VipPromoCode[]>([]);
+  const [systemSettings, setSystemSettings] = useState<SystemSettings>(DEFAULT_SETTINGS);
+  const [batches, setBatches] = useState<BatchPoMenu[]>([]);
+  const [batchItems, setBatchItems] = useState<BatchPoItem[]>([]);
+  const [batchOrders, setBatchOrders] = useState<BatchPoOrder[]>([]);
+  const [trackers, setTrackers] = useState<DropoffTracker[]>([]);
+  const [zones, setZones] = useState<DeliveryZone[]>([]);
+  const [deliveries, setDeliveries] = useState<DropoffDelivery[]>([]);
+  const [members, setMembers] = useState<UserProfile[]>([]);
+  const [brainFoodClaims, setBrainFoodClaims] = useState<BrainFoodClaim[]>([]);
+  const [ebook, setEbook] = useState<EbookItem>(DEFAULT_EBOOK);
+  const [aiMenus, setAiMenus] = useState<AiRecommendedMenu[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AdminAuditLog[]>([]);
 
-  // Filters & Search
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'waiting' | 'approved' | 'rejected'>('all');
-  const [jobFilter, setJobFilter] = useState<string>('all');
+  const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' | 'info' } | null>(null);
 
-  // Modal Lightbox for Payment Proof Zoom
-  const [previewProofUrl, setPreviewProofUrl] = useState<string | null>(null);
-  const [previewProofLoading, setPreviewProofLoading] = useState<boolean>(false);
+  const showToast = useCallback((msg: string, type: 'success' | 'error' | 'info' = 'success') => {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 3200);
+  }, []);
 
-  // Rejection Dialog State
-  const [rejectDialogId, setRejectDialogId] = useState<string | null>(null);
-  const [rejectionReason, setRejectionReason] = useState<string>('Bukti transfer tidak valid atau nominal tidak sesuai.');
-
-  // Notification Toast
-  const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
-
-  const showToast = (message: string, type: 'success' | 'error' = 'success') => {
-    setToast({ type, message });
-    setTimeout(() => setToast(null), 3500);
-  };
-
-  // 1. Verify Admin Session on Mount
-  useEffect(() => {
-    const checkAdmin = async () => {
-      try {
-        const { data } = await supabase.auth.getUser();
-        const user = data?.user;
-
-        if (!user || user.email?.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
-          // If not logged in as admin, redirect to admin login
-          navigate('/admin/login', { replace: true });
-          return;
-        }
-
-        setAdminUser(user);
-      } catch (err) {
-        navigate('/admin/login', { replace: true });
-      } finally {
-        setIsVerifyingAuth(false);
-      }
-    };
-
-    checkAdmin();
-  }, [navigate]);
-
-  // 2. Fetch Subscriptions and Profiles
-  const fetchData = async () => {
-    setIsLoading(true);
+  const loadAllAdminData = useCallback(async () => {
     try {
-      // Fetch subscriptions
-      const { data: subData } = await supabase.rpc('get_all_vip_subscriptions');
-      if (subData) {
-        setSubscriptions(subData as VipSubscription[]);
-      }
+      const [
+        statsRes,
+        subsRes,
+        promoRes,
+        settingsRes,
+        batchesRes,
+        itemsRes,
+        ordersRes,
+        trackersRes,
+        zonesRes,
+        delivRes,
+        profilesRes,
+        claimsRes,
+        ebooksRes,
+        aiRes,
+        auditRes,
+      ] = await Promise.all([
+        supabase.rpc('admin_get_finance_stats'),
+        supabase.rpc('get_all_vip_subscriptions'),
+        supabase.from('promo_codes').select('*'),
+        supabase.from('system_settings').select('*').limit(1),
+        supabase.from('batch_po_menus').select('*'),
+        supabase.from('batch_po_items').select('*'),
+        supabase.from('batch_po_orders').select('*'),
+        supabase.from('dropoff_trackers').select('*'),
+        supabase.from('delivery_zones').select('*'),
+        supabase.from('dropoff_deliveries').select('*'),
+        supabase.from('profiles').select('*'),
+        supabase.from('brain_food_claims').select('*'),
+        supabase.from('ebooks').select('*').limit(1),
+        supabase.from('ai_recommended_menus').select('*'),
+        supabase.from('admin_audit_logs').select('*').limit(20),
+      ]);
 
-      // Fetch profiles count
-      const { data: profileList } = await supabase.from('profiles').select('id');
-      if (profileList) {
-        setProfilesCount(profileList.length || 0);
+      if (statsRes.data) setStats(statsRes.data as AdminFinanceStats);
+      if (subsRes.data) setPayments(subsRes.data as VipSubscription[]);
+      if (promoRes.data && promoRes.data.length > 0) setPromoCodes(promoRes.data as VipPromoCode[]);
+      if (settingsRes.data && settingsRes.data.length > 0) {
+        setSystemSettings({ ...DEFAULT_SETTINGS, ...(settingsRes.data[0] as SystemSettings) });
       }
+      if (batchesRes.data && batchesRes.data.length > 0) setBatches(batchesRes.data as BatchPoMenu[]);
+      if (itemsRes.data && itemsRes.data.length > 0) setBatchItems(itemsRes.data as BatchPoItem[]);
+      if (ordersRes.data) setBatchOrders(ordersRes.data as BatchPoOrder[]);
+      if (trackersRes.data && trackersRes.data.length > 0) setTrackers(trackersRes.data as DropoffTracker[]);
+      if (zonesRes.data) setZones(zonesRes.data as DeliveryZone[]);
+      if (delivRes.data) setDeliveries(delivRes.data as DropoffDelivery[]);
+      if (profilesRes.data) setMembers(profilesRes.data as UserProfile[]);
+      if (claimsRes.data) setBrainFoodClaims(claimsRes.data as BrainFoodClaim[]);
+      if (ebooksRes.data && ebooksRes.data.length > 0) setEbook(ebooksRes.data[0] as EbookItem);
+      if (aiRes.data) setAiMenus(aiRes.data as AiRecommendedMenu[]);
+      if (auditRes.data) setAuditLogs(auditRes.data as AdminAuditLog[]);
     } catch (err) {
-      console.error('Error fetching admin dashboard data:', err);
-    } finally {
-      setIsLoading(false);
+      console.error('Error loading admin dashboard:', err);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    if (!isVerifyingAuth && adminUser) {
-      fetchData();
-    }
-  }, [isVerifyingAuth, adminUser]);
+    loadAllAdminData();
+  }, [loadAllAdminData]);
 
-  // 3. Admin Approve VIP Subscription
-  const handleApprove = async (subId: string) => {
-    setActionLoading(subId);
-    try {
-      let res = await supabase.rpc('admin_verify_vip_payment', {
-        p_payment_id: subId,
-        p_decision: 'approved',
-        p_reason: null,
-      });
-
-      if (res.error) {
-        res = await supabase.rpc('admin_approve_vip', {
-          p_subscription_id: subId,
-          p_is_approved: true,
-        });
-      }
-
-      if (res.error) throw res.error;
-
-      showToast(`Pendaftaran ${subId} berhasil disetujui! Status user kini VIP Aktif.`, 'success');
-      await fetchData();
-    } catch (err: any) {
-      showToast(err?.message || 'Gagal menyetujui pengajuan.', 'error');
-    } finally {
-      setActionLoading(null);
-    }
+  const handleUpdateSettings = async (updates: Partial<SystemSettings>) => {
+    const next = { ...systemSettings, ...updates, updated_at: new Date().toISOString() };
+    setSystemSettings(next);
+    await supabase.from('system_settings').upsert(next);
+    showToast('Pengaturan sistem berhasil diperbarui!', 'success');
   };
 
-  // 4. Admin Reject VIP Subscription
-  const handleRejectConfirm = async () => {
-    if (!rejectDialogId) return;
-    setActionLoading(rejectDialogId);
-    try {
-      let res = await supabase.rpc('admin_verify_vip_payment', {
-        p_payment_id: rejectDialogId,
-        p_decision: 'rejected',
-        p_reason: rejectionReason,
-      });
-
-      if (res.error) {
-        res = await supabase.rpc('admin_approve_vip', {
-          p_subscription_id: rejectDialogId,
-          p_is_approved: false,
-          p_rejection_reason: rejectionReason,
-        });
-      }
-
-      if (res.error) throw res.error;
-
-      showToast(`Pendaftaran ${rejectDialogId} telah ditolak.`, 'error');
-      setRejectDialogId(null);
-      await fetchData();
-    } catch (err: any) {
-      showToast(err?.message || 'Gagal menolak pengajuan.', 'error');
-    } finally {
-      setActionLoading(null);
-    }
-  };
-
-  // 5. Open Proof with Signed URL
-  const handleViewProof = async (proofUrl: string) => {
-    setPreviewProofLoading(true);
-    setPreviewProofUrl(proofUrl);
-
-    try {
-      // If image is a storage path rather than direct http
-      if (!proofUrl.startsWith('http') && !proofUrl.startsWith('data:')) {
-        const { data } = await supabase.storage
-          .from('payment-proofs')
-          .createSignedUrl(proofUrl, 3600);
-        if (data?.signedUrl) {
-          setPreviewProofUrl(data.signedUrl);
-        }
-      }
-    } catch (err) {
-      console.warn('Error creating signed url:', err);
-    } finally {
-      setPreviewProofLoading(false);
-    }
-  };
-
-  // 6. Admin Logout
   const handleLogout = async () => {
     await supabase.auth.signOut();
-    navigate('/admin/login');
+    navigate('/admin/login', { replace: true });
   };
 
-  // Calculate Summary Statistics
-  const totalSubscribers = Math.max(profilesCount, subscriptions.length);
-  const activeVipCount = subscriptions.filter((s) => s.status === 'approved').length;
-  const waitingConfirmationCount = subscriptions.filter(
-    (s) => s.status === 'waiting_confirmation' || (s.status as any) === 'pending'
-  ).length;
-  const totalVipRevenue = subscriptions
-    .filter((s) => s.status === 'approved')
-    .reduce((acc, curr) => acc + (curr.amount || 60000), 0);
+  const pendingPayments = payments.filter(
+    (p) => p.status === 'pending' || p.status === 'waiting_confirmation'
+  );
 
-  // Filter & Search Logic
-  const filteredSubscriptions = subscriptions.filter((sub) => {
-    // 1. Text Search query (Name, Email, Phone)
-    const q = searchQuery.toLowerCase().trim();
-    if (q) {
-      const matchName = (sub.full_name || '').toLowerCase().includes(q);
-      const matchEmail = (sub.active_email || '').toLowerCase().includes(q);
-      const matchPhone = (sub.phone_number || '').toLowerCase().includes(q);
-      if (!matchName && !matchEmail && !matchPhone) return false;
-    }
-
-    // 2. Status Filter
-    if (statusFilter !== 'all') {
-      if (statusFilter === 'waiting') {
-        const isWaiting = sub.status === 'waiting_confirmation' || (sub.status as any) === 'pending';
-        if (!isWaiting) return false;
-      } else if (sub.status !== statusFilter) {
-        return false;
-      }
-    }
-
-    // 3. Job Filter
-    if (jobFilter !== 'all') {
-      if (sub.job_status !== jobFilter) return false;
-    }
-
-    return true;
-  });
-
-  if (isVerifyingAuth) {
-    return (
-      <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center p-4">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-3 border-amber-400 border-t-transparent rounded-full animate-spin" />
-          <p className="text-xs text-neutral-400 font-semibold tracking-wide">
-            Memverifikasi otentikasi administrator...
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="min-h-screen bg-zinc-950 text-neutral-100 pb-16 pt-6 px-4 sm:px-6 lg:px-8 relative overflow-x-hidden font-sans">
-      {/* Background Gradient & Pattern */}
-      <div className="fixed inset-0 pointer-events-none opacity-20 bg-[radial-gradient(#10b981_1px,transparent_1px)] [background-size:24px_24px]" />
-
-      <div className="max-w-7xl mx-auto space-y-6 relative z-10">
-        {/* Top Header */}
-        <div className="bg-zinc-900/80 backdrop-blur-xl border border-white/10 rounded-3xl p-5 sm:p-6 flex flex-col md:flex-row items-center justify-between gap-4 shadow-2xl">
-          <div className="flex items-center gap-3.5">
-            <img
-              src="/logo-kukusyuk.png"
-              alt="Logo Kukusyuk"
-              className="w-12 h-12 object-contain rounded-full shadow-md border border-white/20"
-              onError={(e) => {
-                const target = e.currentTarget;
-                if (!target.src.includes('/images/logo-kukusyuk.png')) {
-                  target.src = '/images/logo-kukusyuk.png';
-                }
-              }}
-            />
+  const SidebarContent = (
+    <div className="h-full flex flex-col justify-between py-5">
+      <div className="space-y-5">
+        {/* Brand */}
+        <div className="px-4 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-10 h-10 rounded-lg bg-[#00652c] flex items-center justify-center border-2 border-[#1b1b1e]">
+              <Flame className="w-5 h-5 text-white" />
+            </div>
             <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-amber-400 uppercase tracking-wider bg-amber-400/10 border border-amber-400/30 px-2 py-0.5 rounded-full">
-                  Admin Master
-                </span>
-                <span className="text-xs text-neutral-400 truncate max-w-[200px]">
-                  {adminUser?.email}
-                </span>
+              <div className="font-display font-bold text-lg text-[#00652c] leading-none">
+                Kukusyuk
               </div>
-              <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight mt-0.5">
-                Dashboard Monitoring Membership VIP
-              </h1>
+              <div className="text-[10px] font-bold text-slate-600 tracking-wider uppercase mt-0.5">
+                CampusFit BO
+              </div>
             </div>
           </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              onClick={fetchData}
-              disabled={isLoading}
-              className="bg-white/10 hover:bg-white/15 text-neutral-200 text-xs font-semibold px-3.5 py-2 rounded-xl border border-white/10 shadow-sm transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-            >
-              <RotateCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-              <span>Refresh Data</span>
-            </button>
-
-            <button
-              onClick={handleLogout}
-              className="bg-red-500/15 hover:bg-red-500/25 text-red-300 text-xs font-semibold px-3.5 py-2 rounded-xl border border-red-500/30 shadow-sm transition flex items-center gap-1.5 cursor-pointer"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Keluar</span>
-            </button>
-          </div>
+          <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#6cf8bb] text-[#004d20] border border-[#1b1b1e]">
+            v2.4
+          </span>
         </div>
 
-        {/* Toast Alert */}
-        {toast && (
-          <div
-            className={`p-4 rounded-2xl text-xs sm:text-sm font-semibold flex items-center gap-2.5 shadow-xl animate-fadeIn ${
-              toast.type === 'success'
-                ? 'bg-emerald-950/90 border border-emerald-500/40 text-emerald-200'
-                : 'bg-red-950/90 border border-red-500/40 text-red-200'
-            }`}
-          >
-            {toast.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-            ) : (
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
-            )}
-            <span>{toast.message}</span>
-          </div>
-        )}
-
-        {/* ========================================================================= */}
-        {/* 1. SUMMARY CARDS AT TOP                                                   */}
-        {/* ========================================================================= */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-          {/* Card 1: Total Pelanggan */}
-          <div className="bg-zinc-900/70 backdrop-blur-xl border border-white/10 rounded-2xl p-4 sm:p-5 shadow-lg">
-            <div className="flex items-center justify-between text-neutral-400 text-xs font-bold uppercase tracking-wider mb-2">
-              <span>Total Pelanggan</span>
-              <Users className="w-4 h-4 text-neutral-300" />
-            </div>
-            <div className="text-2xl sm:text-3xl font-black text-white">{totalSubscribers}</div>
-            <p className="text-[11px] text-neutral-400 mt-1">Data akun terdaftar</p>
-          </div>
-
-          {/* Card 2: Total Member VIP Aktif */}
-          <div className="bg-zinc-900/70 backdrop-blur-xl border border-emerald-500/30 rounded-2xl p-4 sm:p-5 shadow-lg relative overflow-hidden">
-            <div className="flex items-center justify-between text-emerald-400 text-xs font-bold uppercase tracking-wider mb-2">
-              <span>VIP Aktif</span>
-              <Crown className="w-4 h-4 text-emerald-400" />
-            </div>
-            <div className="text-2xl sm:text-3xl font-black text-emerald-400">{activeVipCount}</div>
-            <p className="text-[11px] text-emerald-300/80 mt-1">Langganan disetujui</p>
-          </div>
-
-          {/* Card 3: Menunggu Konfirmasi */}
-          <div className="bg-zinc-900/70 backdrop-blur-xl border border-amber-500/30 rounded-2xl p-4 sm:p-5 shadow-lg">
-            <div className="flex items-center justify-between text-amber-400 text-xs font-bold uppercase tracking-wider mb-2">
-              <span>Menunggu Konfirmasi</span>
-              <Clock className="w-4 h-4 text-amber-400" />
-            </div>
-            <div className="text-2xl sm:text-3xl font-black text-amber-400">{waitingConfirmationCount}</div>
-            <p className="text-[11px] text-amber-300/80 mt-1">Perlu dicek admin</p>
-          </div>
-
-          {/* Card 4: Total Pendapatan VIP */}
-          <div className="bg-zinc-900/70 backdrop-blur-xl border border-white/10 rounded-2xl p-4 sm:p-5 shadow-lg">
-            <div className="flex items-center justify-between text-neutral-400 text-xs font-bold uppercase tracking-wider mb-2">
-              <span>Total Pendapatan</span>
-              <DollarSign className="w-4 h-4 text-emerald-400" />
-            </div>
-            <div className="text-xl sm:text-2xl font-black text-white">
-              Rp {totalVipRevenue.toLocaleString('id-ID')}
-            </div>
-            <p className="text-[11px] text-neutral-400 mt-1">Akumulasi pembayaran</p>
-          </div>
-        </div>
-
-        {/* ========================================================================= */}
-        {/* 2. SEARCH & FILTER CONTROLS                                               */}
-        {/* ========================================================================= */}
-        <div className="bg-zinc-900/70 backdrop-blur-xl border border-white/10 rounded-2xl p-4 sm:p-5 shadow-lg space-y-3">
-          <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-            {/* Search Input */}
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-3" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari berdasarkan Nama, Email, atau No. WhatsApp..."
-                className="w-full bg-white/5 border border-white/10 focus:border-amber-400/80 rounded-xl pl-10 pr-4 py-2 text-xs sm:text-sm text-white placeholder-neutral-500 outline-none transition"
-              />
-            </div>
-
-            {/* Job Status Filter Dropdown */}
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-neutral-400 whitespace-nowrap">Pekerjaan:</span>
-              <select
-                value={jobFilter}
-                onChange={(e) => setJobFilter(e.target.value)}
-                className="bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white outline-none cursor-pointer"
-              >
-                <option value="all" className="bg-zinc-900">Semua Pekerjaan</option>
-                <option value="Mahasiswa" className="bg-zinc-900">Mahasiswa</option>
-                <option value="Dosen" className="bg-zinc-900">Dosen</option>
-                <option value="Kantoran" className="bg-zinc-900">Kantoran</option>
-                <option value="Buruh" className="bg-zinc-900">Buruh</option>
-                <option value="Wirausaha" className="bg-zinc-900">Wirausaha</option>
-                <option value="Masyarakat Umum" className="bg-zinc-900">Masyarakat Umum</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Status Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pt-1 border-t border-white/5">
-            {[
-              { id: 'all', label: 'Semua Status', count: subscriptions.length },
-              { id: 'waiting', label: 'Menunggu Konfirmasi (Waiting)', count: waitingConfirmationCount, alert: true },
-              { id: 'approved', label: 'VIP Aktif (Approved)', count: activeVipCount },
-              { id: 'rejected', label: 'Ditolak (Rejected)', count: subscriptions.filter(s => s.status === 'rejected').length },
-            ].map((tab) => (
+        {/* Navigation */}
+        <nav className="flex flex-col gap-1 px-2.5">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeModule === item.id;
+            return (
               <button
-                key={tab.id}
-                onClick={() => setStatusFilter(tab.id as any)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-2 whitespace-nowrap ${
-                  statusFilter === tab.id
-                    ? 'bg-amber-500 text-zinc-950 font-bold shadow-md'
-                    : 'text-neutral-400 hover:text-white hover:bg-white/5'
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setActiveModule(item.id);
+                  setMobileMenuOpen(false);
+                }}
+                className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-xs font-bold transition-all text-left cursor-pointer ${
+                  isActive
+                    ? 'bg-[#15803d] text-[#d3ffd5] border-2 border-[#1b1b1e] shadow-[2px_2px_0px_#1b1b1e]'
+                    : 'text-[#3f493f] hover:bg-[#eae7eb] hover:text-[#1b1b1e]'
                 }`}
               >
-                <span>{tab.label}</span>
-                <span
-                  className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                    statusFilter === tab.id
-                      ? 'bg-zinc-950/20 text-zinc-950 font-bold'
-                      : tab.alert && tab.count > 0
-                      ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30 animate-pulse'
-                      : 'bg-white/10 text-neutral-300'
-                  }`}
-                >
-                  {tab.count}
-                </span>
+                <Icon className="w-4 h-4 shrink-0" />
+                <span>{item.label}</span>
               </button>
-            ))}
-          </div>
-        </div>
-
-        {/* ========================================================================= */}
-        {/* 3. MONITORING TABLE                                                       */}
-        {/* ========================================================================= */}
-        <div className="bg-zinc-900/70 backdrop-blur-xl border border-white/10 rounded-3xl shadow-2xl overflow-hidden">
-          {filteredSubscriptions.length === 0 ? (
-            <div className="text-center py-16 px-4">
-              <Users className="w-12 h-12 text-neutral-600 mx-auto mb-3" />
-              <h3 className="text-base font-bold text-white">Tidak ada data pelanggan yang cocok</h3>
-              <p className="text-xs text-neutral-400 mt-1">
-                Silakan sesuaikan filter pencarian Anda atau periksa kembali data pendaftaran.
-              </p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs sm:text-sm">
-                <thead>
-                  <tr className="border-b border-white/10 text-neutral-400 text-[11px] uppercase tracking-wider bg-white/5">
-                    <th className="py-3.5 px-4">Tanggal Transaksi</th>
-                    <th className="py-3.5 px-4">Pelanggan</th>
-                    <th className="py-3.5 px-4">No. WhatsApp</th>
-                    <th className="py-3.5 px-4">Status Pekerjaan</th>
-                    <th className="py-3.5 px-4">Kode Promo &amp; Tagihan</th>
-                    <th className="py-3.5 px-4 text-center">Bukti QRIS</th>
-                    <th className="py-3.5 px-4 text-center">Status Membership</th>
-                    <th className="py-3.5 px-4 text-right">Aksi Admin</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/5">
-                  {filteredSubscriptions.map((sub) => {
-                    const isWaiting = sub.status === 'waiting_confirmation' || (sub.status as any) === 'pending';
-                    const isApproved = sub.status === 'approved';
-                    const isRejected = sub.status === 'rejected';
-
-                    // Format clean phone for WA link
-                    const cleanPhone = sub.phone_number.replace(/\D/g, '');
-                    const waLink = `https://wa.me/${cleanPhone}?text=Halo%20kak%20${encodeURIComponent(sub.full_name)},%20kami%20dari%20Kukusyuk-CampusFit%20terkait%20pembayaran%20VIP%20Member...`;
-
-                    return (
-                      <tr key={sub.id} className="hover:bg-white/[0.03] transition">
-                        {/* Tanggal */}
-                        <td className="py-4 px-4 align-middle whitespace-nowrap">
-                          <span className="font-mono text-xs text-neutral-300 block font-semibold">
-                            {new Date(sub.created_at).toLocaleDateString('id-ID', {
-                              day: 'numeric',
-                              month: 'short',
-                              year: 'numeric',
-                            })}
-                          </span>
-                          <span className="text-[11px] text-neutral-500 block">
-                            {new Date(sub.created_at).toLocaleTimeString('id-ID', {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}
-                          </span>
-                        </td>
-
-                        {/* Nama & Email */}
-                        <td className="py-4 px-4 align-middle">
-                          <span className="font-bold text-white block truncate max-w-[180px]">
-                            {sub.full_name}
-                          </span>
-                          <span className="text-xs text-neutral-400 block truncate max-w-[180px]">
-                            {sub.active_email}
-                          </span>
-                        </td>
-
-                        {/* WhatsApp (+62) with direct chat button */}
-                        <td className="py-4 px-4 align-middle whitespace-nowrap">
-                          <a
-                            href={waLink}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 hover:text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 px-2.5 py-1 rounded-lg transition"
-                            title="Chat WhatsApp Pelanggan"
-                          >
-                            <MessageCircle className="w-3.5 h-3.5 text-emerald-400" />
-                            <span>{sub.phone_number}</span>
-                          </a>
-                        </td>
-
-                        {/* Status Pekerjaan */}
-                        <td className="py-4 px-4 align-middle whitespace-nowrap">
-                          <span className="bg-white/10 text-neutral-300 px-2.5 py-0.5 rounded-full text-xs font-medium border border-white/5">
-                            {sub.job_status || 'Umum'}
-                          </span>
-                        </td>
-
-                        {/* Kode Promo & Tagihan */}
-                        <td className="py-4 px-4 align-middle whitespace-nowrap">
-                          <span className="font-extrabold text-white block">
-                            Rp {(sub.amount || 60000).toLocaleString('id-ID')}
-                          </span>
-                          {sub.promo_code ? (
-                            <span className="inline-block text-[10px] font-bold text-amber-300 bg-amber-400/10 border border-amber-400/30 px-1.5 py-0.5 rounded mt-0.5">
-                              {sub.promo_code} (-10K)
-                            </span>
-                          ) : (
-                            <span className="text-[10px] text-neutral-500 block mt-0.5">
-                              Normal (Rp 60.000)
-                            </span>
-                          )}
-                        </td>
-
-                        {/* Bukti Transfer QRIS */}
-                        <td className="py-4 px-4 align-middle text-center whitespace-nowrap">
-                          {sub.payment_proof_url ? (
-                            <button
-                              type="button"
-                              onClick={() => handleViewProof(sub.payment_proof_url)}
-                              className="inline-flex items-center gap-1 text-xs font-semibold bg-white/10 hover:bg-white/20 text-neutral-200 px-2.5 py-1.5 rounded-lg border border-white/15 transition cursor-pointer"
-                            >
-                              <Eye className="w-3.5 h-3.5 text-neutral-300" />
-                              <span>Lihat Bukti</span>
-                            </button>
-                          ) : (
-                            <span className="text-xs text-neutral-500">-</span>
-                          )}
-                        </td>
-
-                        {/* Status Membership */}
-                        <td className="py-4 px-4 align-middle text-center whitespace-nowrap">
-                          {isWaiting && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-300 bg-amber-400/15 border border-amber-400/30 px-2.5 py-1 rounded-full animate-pulse">
-                              <Clock className="w-3 h-3 text-amber-400" />
-                              <span>Waiting Confirmation</span>
-                            </span>
-                          )}
-                          {isApproved && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 rounded-full">
-                              <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                              <span>Approved (VIP Aktif)</span>
-                            </span>
-                          )}
-                          {isRejected && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-red-300 bg-red-500/15 border border-red-500/30 px-2.5 py-1 rounded-full">
-                              <XCircle className="w-3 h-3 text-red-400" />
-                              <span>Rejected</span>
-                            </span>
-                          )}
-                        </td>
-
-                        {/* Aksi Admin */}
-                        <td className="py-4 px-4 align-middle text-right whitespace-nowrap">
-                          {isWaiting ? (
-                            <div className="flex items-center justify-end gap-1.5">
-                              {/* Tombol Approve */}
-                              <button
-                                type="button"
-                                onClick={() => handleApprove(sub.id)}
-                                disabled={actionLoading === sub.id}
-                                className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-3 py-1.5 rounded-lg shadow-sm transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                              >
-                                {actionLoading === sub.id ? (
-                                  <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                                ) : (
-                                  <>
-                                    <CheckCircle2 className="w-3.5 h-3.5" />
-                                    <span>Setujui</span>
-                                  </>
-                                )}
-                              </button>
-
-                              {/* Tombol Reject */}
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setRejectDialogId(sub.id);
-                                  setRejectionReason('Bukti transfer tidak valid atau nominal tidak sesuai.');
-                                }}
-                                disabled={actionLoading === sub.id}
-                                className="bg-red-600/80 hover:bg-red-600 text-white font-bold text-xs px-3 py-1.5 rounded-lg shadow-sm transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                              >
-                                <XCircle className="w-3.5 h-3.5" />
-                                <span>Tolak</span>
-                              </button>
-                            </div>
-                          ) : (
-                            <span className="text-xs text-neutral-500 font-medium">
-                              {isApproved ? 'Selesai (Aktif)' : 'Telah Ditolak'}
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+            );
+          })}
+        </nav>
       </div>
 
-      {/* ========================================================================= */}
-      {/* MODAL 1: PREVIEW BUKTI TRANSFER QRIS                                      */}
-      {/* ========================================================================= */}
-      {previewProofUrl && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fadeIn">
-          <div className="relative max-w-lg w-full bg-zinc-900 border border-white/20 rounded-3xl p-6 shadow-2xl text-white">
+      {/* Footer */}
+      <div className="px-4 space-y-2">
+        <div className="bg-[#f0edf1] p-2.5 rounded-lg border border-[#1b1b1e]/20 flex items-center justify-between text-[11px]">
+          <div className="flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#15803d] animate-pulse" />
+            <span className="font-bold text-[#1b1b1e]">Server Production</span>
+          </div>
+          <span className="font-bold text-[#00652c]">99.98%</span>
+        </div>
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="w-full py-2 rounded-lg bg-white border border-[#1b1b1e]/30 hover:bg-[#ffdad6] hover:text-[#93000a] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+        >
+          <LogOut className="w-3.5 h-3.5" />
+          Keluar Admin
+        </button>
+        <p className="text-[10px] text-center text-slate-500">© 2024 Kukusyuk Indonesia</p>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-[#fbf8fc] text-[#1b1b1e] font-sans">
+      {/* Desktop Left Sidebar */}
+      <aside className="hidden lg:block fixed left-0 top-0 h-full w-72 bg-[#f6f2f7] border-r-2 border-[#1b1b1e] z-40">
+        {SidebarContent}
+      </aside>
+
+      {/* Mobile Drawer */}
+      {mobileMenuOpen && (
+        <div className="lg:hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex">
+          <div className="w-72 bg-[#f6f2f7] h-full border-r-2 border-[#1b1b1e] relative">
             <button
-              onClick={() => setPreviewProofUrl(null)}
-              className="absolute top-4 right-4 p-2 rounded-full bg-white/10 hover:bg-white/20 text-neutral-300 hover:text-white transition cursor-pointer"
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              className="absolute top-3 right-3 p-1.5 rounded-lg bg-white border border-[#1b1b1e]"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
-
-            <div className="flex items-center gap-2 mb-4">
-              <Eye className="w-4 h-4 text-emerald-400" />
-              <h3 className="text-base font-bold text-white">
-                Bukti Pembayaran QRIS Pelanggan
-              </h3>
-            </div>
-
-            <div className="max-h-[65vh] overflow-auto rounded-2xl border border-white/10 bg-black/50 p-2 flex items-center justify-center">
-              {previewProofLoading ? (
-                <div className="py-12 flex flex-col items-center gap-2">
-                  <div className="w-6 h-6 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin" />
-                  <span className="text-xs text-neutral-400">Memuat berkas dari Supabase Storage...</span>
-                </div>
-              ) : (
-                <img
-                  src={previewProofUrl}
-                  alt="Bukti Transfer"
-                  className="max-h-[60vh] object-contain rounded-xl"
-                />
-              )}
-            </div>
-
-            <div className="mt-4 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setPreviewProofUrl(null)}
-                className="bg-white/10 hover:bg-white/20 text-white text-xs font-bold py-2 px-5 rounded-xl transition cursor-pointer"
-              >
-                Tutup
-              </button>
-            </div>
+            {SidebarContent}
           </div>
         </div>
       )}
 
-      {/* ========================================================================= */}
-      {/* MODAL 2: KONFIRMASI ALASAN PENOLAKAN                                      */}
-      {/* ========================================================================= */}
-      {rejectDialogId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
-          <div className="relative max-w-md w-full bg-zinc-900 border border-white/20 rounded-3xl p-6 shadow-2xl text-white">
-            <div className="w-12 h-12 rounded-2xl bg-red-500/20 text-red-400 flex items-center justify-center mb-3">
-              <XCircle className="w-6 h-6" />
-            </div>
-
-            <h3 className="text-lg font-bold text-white">
-              Tolak Pembayaran ({rejectDialogId})
-            </h3>
-            <p className="text-xs text-neutral-400 mt-1 mb-4">
-              Masukkan alasan penolakan agar pelanggan dapat melihat penyebab kendala dan mengunggah ulang bukti yang valid.
-            </p>
-
-            <div className="space-y-2">
-              <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider">
-                Alasan Penolakan:
-              </label>
-              <textarea
-                value={rejectionReason}
-                onChange={(e) => setRejectionReason(e.target.value)}
-                rows={3}
-                className="w-full bg-black/40 border border-white/15 focus:border-red-400 rounded-xl p-3 text-xs text-white outline-none transition"
-              />
-            </div>
-
-            <div className="flex gap-2.5 mt-5">
-              <button
-                type="button"
-                onClick={() => setRejectDialogId(null)}
-                className="w-1/2 bg-white/10 hover:bg-white/15 text-neutral-300 text-xs font-semibold py-2.5 rounded-xl transition cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={handleRejectConfirm}
-                disabled={actionLoading === rejectDialogId}
-                className="w-1/2 bg-red-600 hover:bg-red-500 text-white text-xs font-bold py-2.5 rounded-xl shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                {actionLoading === rejectDialogId ? (
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                ) : (
-                  <span>Konfirmasi Tolak</span>
-                )}
-              </button>
+      {/* Main Content Area */}
+      <div className="lg:pl-72">
+        {/* Sticky Top Header Bar */}
+        <header className="sticky top-0 h-16 bg-[#fbf8fc]/90 backdrop-blur-xl border-b-2 border-[#1b1b1e]/15 z-30 px-4 lg:px-6 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="lg:hidden p-2 rounded-lg bg-white border-2 border-[#1b1b1e]"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <div className="flex items-center gap-2 bg-[#f0edf1] px-3 py-1.5 rounded-lg border-2 border-[#1b1b1e]/20">
+              <ShieldCheck className="w-4 h-4 text-[#00652c]" />
+              <div className="leading-tight">
+                <span className="text-[11px] font-bold text-[#1b1b1e] block">
+                  Admin Control Hub
+                </span>
+                <span className="text-[10px] text-slate-500 block">
+                  UNAIR &amp; ITS CampusFit
+                </span>
+              </div>
             </div>
           </div>
+
+          {/* Center Switcher (visible when in Master Kontrol) */}
+          {activeModule === 'master' && (
+            <div className="hidden md:flex items-center gap-1 bg-[#eae7eb] p-1 rounded-xl border-2 border-[#1b1b1e]">
+              {(
+                [
+                  { id: 'verifikasi', label: 'Antrean Verifikasi' },
+                  { id: 'promo', label: 'Kelola Promo & Batch' },
+                  { id: 'preview', label: 'Preview Page 1–8' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setMasterSubTab(tab.id)}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    masterSubTab === tab.id
+                      ? 'bg-white text-[#1b1b1e] border border-[#1b1b1e]/40 shadow-sm'
+                      : 'text-slate-600 hover:text-[#1b1b1e]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Right User Mode Switch + Avatar */}
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => navigate('/dashboard')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#6cf8bb] text-[#004d20] hover:bg-[#4edea3] text-xs font-bold border-2 border-[#1b1b1e] shadow-[2px_2px_0px_#1b1b1e] transition-all cursor-pointer"
+            >
+              <span className="hidden sm:inline">Kembali ke Web User (Mode VIP)</span>
+              <span className="sm:hidden">Mode VIP</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+            <div className="w-9 h-9 rounded-full bg-[#00652c] text-white flex items-center justify-center border-2 border-[#1b1b1e]">
+              <ShieldCheck className="w-4 h-4" />
+            </div>
+          </div>
+        </header>
+
+        {/* Active Module Content */}
+        <main className="p-4 lg:p-6 max-w-7xl mx-auto">
+          {activeModule === 'overview' && (
+            <AdminOverviewTab
+              stats={stats}
+              payments={payments}
+              onRefresh={loadAllAdminData}
+              onShowToast={showToast}
+            />
+          )}
+
+          {activeModule === 'master' && (
+            <AdminMasterControlTab
+              stats={stats}
+              pendingPayments={pendingPayments}
+              promoCodes={promoCodes}
+              systemSettings={systemSettings}
+              subTab={masterSubTab}
+              onRefresh={loadAllAdminData}
+              onUpdateSettings={handleUpdateSettings}
+              onShowToast={showToast}
+            />
+          )}
+
+          {activeModule === 'batch-po' && (
+            <AdminBatchPoTab
+              batches={batches}
+              items={batchItems}
+              orders={batchOrders}
+              onRefresh={loadAllAdminData}
+              onShowToast={showToast}
+            />
+          )}
+
+          {activeModule === 'dropoff' && (
+            <AdminDropoffTab
+              trackers={trackers}
+              zones={zones}
+              deliveries={deliveries}
+              onRefresh={loadAllAdminData}
+              onShowToast={showToast}
+            />
+          )}
+
+          {activeModule === 'members' && (
+            <AdminMembersTab
+              members={members}
+              brainFoodClaims={brainFoodClaims}
+              onRefresh={loadAllAdminData}
+              onShowToast={showToast}
+            />
+          )}
+
+          {activeModule === 'system' && (
+            <AdminSystemCmsTab
+              systemSettings={systemSettings}
+              ebook={ebook}
+              aiMenus={aiMenus}
+              auditLogs={auditLogs}
+              onUpdateSettings={handleUpdateSettings}
+              onRefresh={loadAllAdminData}
+              onShowToast={showToast}
+            />
+          )}
+        </main>
+      </div>
+
+      {/* Neo-Brutalist Toast */}
+      {toast && (
+        <div
+          className={`fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl border-2 border-[#1b1b1e] shadow-[3px_3px_0px_#1b1b1e] text-xs font-bold flex items-center gap-2 ${
+            toast.type === 'error'
+              ? 'bg-[#ffdad6] text-[#93000a]'
+              : toast.type === 'info'
+              ? 'bg-amber-100 text-amber-950'
+              : 'bg-[#303033] text-white'
+          }`}
+        >
+          <span>{toast.msg}</span>
         </div>
       )}
     </div>
   );
 };
-

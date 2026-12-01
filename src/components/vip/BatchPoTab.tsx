@@ -248,6 +248,7 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
 
   // Invoice Modal
   const [invoiceOrder, setInvoiceOrder] = useState<BatchPoOrder | null>(null);
+  const [ordersOpen, setOrdersOpen] = useState<boolean>(true);
 
   useEffect(() => {
     if (carriedPromoCode) {
@@ -277,6 +278,14 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
 
   // Load items, orders, and promo rules from Supabase
   const loadBatchData = async () => {
+    try {
+      const { data: settingsRows } = await supabase.from('system_settings').select('*').limit(1);
+      if (settingsRows && settingsRows.length > 0) {
+        setOrdersOpen((settingsRows[0] as any).orders_open !== false);
+      }
+    } catch {
+      // default open
+    }
     try {
       const { data: itemData } = await supabase
         .from('batch_po_items')
@@ -917,16 +926,23 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
               </div>
             </div>
 
+            {!ordersOpen && (
+              <div className="p-2.5 rounded-lg bg-[#ffdad6] border-2 border-[#ba1a1a] text-[#93000a] text-xs font-bold text-center">
+                Pemesanan sedang ditutup sementara oleh Admin
+              </div>
+            )}
             <button
               type="button"
-              disabled={isCheckingOut || cart.length === 0}
+              disabled={!ordersOpen || isCheckingOut || cart.length === 0}
               onClick={handleCheckoutCart}
               className="w-full py-3 rounded-lg bg-primary-container text-on-primary text-xs sm:text-sm font-bold shadow-[3px_3px_0_0_#18181b] hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
               <span className="material-symbols-outlined text-[20px]">
-                {isCheckingOut ? 'sync' : 'task_alt'}
+                {!ordersOpen ? 'lock' : isCheckingOut ? 'sync' : 'task_alt'}
               </span>
-              {isCheckingOut
+              {!ordersOpen
+                ? 'Pemesanan Ditutup Sementara'
+                : isCheckingOut
                 ? 'Mengunci Slot Batch...'
                 : `Konfirmasi & Kunci Slot ${batchMenu.batch_code || 'Batch #43'}`}
             </button>

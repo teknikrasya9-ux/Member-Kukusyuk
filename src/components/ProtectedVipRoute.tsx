@@ -20,6 +20,10 @@ export const ProtectedVipRoute: React.FC<ProtectedVipRouteProps> = ({
   const [hasSession, setHasSession] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [latestPayment, setLatestPayment] = useState<VipPayment | null>(null);
+  const [maintenanceState, setMaintenanceState] = useState<{ active: boolean; message: string }>({
+    active: false,
+    message: 'Sistem sedang dalam pemeliharaan terjadwal. Kami akan segera kembali.',
+  });
 
   const waAdminNumber = import.meta.env.VITE_WA_ADMIN_NUMBER || '6285640743918';
 
@@ -37,6 +41,23 @@ export const ProtectedVipRoute: React.FC<ProtectedVipRouteProps> = ({
       }
 
       setHasSession(true);
+
+      // Fetch system_settings (maintenance_mode)
+      try {
+        const { data: settingsRows } = await supabase
+          .from('system_settings')
+          .select('*')
+          .limit(1);
+        if (settingsRows && settingsRows.length > 0) {
+          const s = settingsRows[0] as any;
+          setMaintenanceState({
+            active: Boolean(s.maintenance_mode),
+            message: s.maintenance_message || 'Sistem sedang dalam pemeliharaan terjadwal. Kami akan segera kembali.',
+          });
+        }
+      } catch {
+        // ignore if table not yet migrated
+      }
 
       // Fetch profile from public.profiles
       let fetchedProfile: any = null;
@@ -129,6 +150,8 @@ export const ProtectedVipRoute: React.FC<ProtectedVipRouteProps> = ({
         vip_expires_at: expiresAt,
         vip_month_count: fetchedProfile?.vip_month_count || 1,
         role: isOfficialAdmin ? 'admin' : 'member',
+        is_suspended: Boolean(fetchedProfile?.is_suspended),
+        suspended_reason: fetchedProfile?.suspended_reason || null,
         daily_calorie_target: fetchedProfile?.daily_calorie_target || 1800,
         reminder_lunch_enabled: fetchedProfile?.reminder_lunch_enabled ?? true,
         reminder_hydration_enabled: fetchedProfile?.reminder_hydration_enabled ?? true,
@@ -182,6 +205,90 @@ export const ProtectedVipRoute: React.FC<ProtectedVipRouteProps> = ({
   // Admin can bypass VIP status restriction to inspect /dashboard or /payment
   if (profile.role === 'admin') {
     return <>{children}</>;
+  }
+
+  // Maintenance mode check for non-admin users
+  if (maintenanceState.active) {
+    return (
+      <div className="min-h-screen bg-[#fbf8fc] flex items-center justify-center p-4 sm:p-6">
+        <div className="max-w-lg w-full bg-white rounded-2xl border-2 border-[#1b1b1e] shadow-[4px_4px_0px_#1b1b1e] p-6 sm:p-8 text-center space-y-5">
+          <div className="w-16 h-16 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center mx-auto border-2 border-[#1b1b1e]">
+            <AlertTriangle className="w-8 h-8" />
+          </div>
+          <div>
+            <span className="inline-block text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-amber-100 text-amber-900 border border-[#1b1b1e] mb-2">
+              Mode Maintenance Aktif
+            </span>
+            <h1 className="text-2xl font-extrabold text-[#1b1b1e]">Sistem Sedang Dalam Perbaikan</h1>
+            <p className="text-xs sm:text-sm text-stone-600 mt-2 leading-relaxed">
+              {maintenanceState.message}
+            </p>
+          </div>
+          <div className="space-y-2.5 pt-2">
+            <button
+              onClick={checkAccess}
+              className="w-full bg-[#00652c] hover:bg-[#15803d] text-white font-bold text-sm py-3 px-5 rounded-xl border-2 border-[#1b1b1e] shadow-[2px_2px_0px_#1b1b1e] flex items-center justify-center gap-2 transition cursor-pointer"
+            >
+              <RotateCw className="w-4 h-4" />
+              <span>Cek Status Lagi</span>
+            </button>
+            <button
+              onClick={handleLogout}
+              className="w-full bg-stone-100 hover:bg-stone-200 text-stone-700 font-semibold text-xs py-2.5 rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Keluar Akun</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Suspended user check
+  if (profile.is_suspended) {
+    return (
+      <div className="min-h-screen bg-[#fbf8fc] flex items-center justify-center p-4 sm:p-6">
+        <div className="max-w-lg w-full bg-white rounded-2xl border-2 border-[#1b1b1e] shadow-[4px_4px_0px_#1b1b1e] p-6 sm:p-8 text-center space-y-5">
+          <div className="w-16 h-16 rounded-2xl bg-[#ffdad6] text-[#93000a] flex items-center justify-center mx-auto border-2 border-[#1b1b1e]">
+            <XCircle className="w-8 h-8" />
+          </div>
+          <div>
+            <span className="inline-block text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-[#ffdad6] text-[#93000a] border border-[#1b1b1e] mb-2">
+              Akun Ditangguhkan (Suspended)
+            </span>
+            <h1 className="text-2xl font-extrabold text-[#1b1b1e]">Akses VIP Dinonaktifkan</h1>
+            <p className="text-xs sm:text-sm text-stone-600 mt-2 leading-relaxed">
+              Halo <span className="font-bold text-[#1b1b1e]">{profile.full_name}</span>, akun Anda sedang ditangguhkan oleh Admin CampusFit.
+            </p>
+          </div>
+          <div className="bg-[#ffdad6]/50 border-2 border-[#ba1a1a] rounded-xl p-4 text-left text-xs sm:text-sm text-[#93000a]">
+            <p className="font-bold mb-1">Alasan Penangguhan:</p>
+            <p>{profile.suspended_reason || 'Pelanggaran ketentuan layanan member VIP Kukusyuk.'}</p>
+          </div>
+          <div className="space-y-2.5 pt-2">
+            <a
+              href={`https://wa.me/${waAdminNumber}?text=${encodeURIComponent(
+                `Halo Admin Kukusyuk, akun saya (${profile.email}) sedang ditangguhkan. Mohon bantuannya untuk klarifikasi.`
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full bg-[#00652c] hover:bg-[#15803d] text-white font-bold text-sm py-3 px-5 rounded-xl border-2 border-[#1b1b1e] shadow-[2px_2px_0px_#1b1b1e] flex items-center justify-center gap-2 transition"
+            >
+              <MessageCircle className="w-4 h-4" />
+              <span>Hubungi Admin via WhatsApp</span>
+            </a>
+            <button
+              onClick={handleLogout}
+              className="w-full bg-stone-100 hover:bg-stone-200 text-stone-700 font-semibold text-xs py-2.5 rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Keluar Akun</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   // 3. Payment route: allow free, rejected, or expired (block pending duplicate submit!)

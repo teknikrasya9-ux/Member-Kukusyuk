@@ -28,6 +28,8 @@ export interface UserProfile {
   vip_expires_at?: string | null;
   vip_month_count?: number;
   role?: 'member' | 'admin';
+  is_suspended?: boolean;
+  suspended_reason?: string | null;
   weight_kg?: number;
   height_cm?: number;
   activity_level?: string;
@@ -383,4 +385,38 @@ export interface EbookReview {
   avatar_bg_class?: string;
   quote: string;
   rating: number;
+}
+
+export interface SystemSettings {
+  id: string;
+  orders_open: boolean;
+  maintenance_mode: boolean;
+  maintenance_message: string;
+  vip_normal_price: number;
+  vip_promo_price: number;
+  wa_admin_number: string;
+  wa_vip_group_url: string;
+  announcement_banner: string;
+  feature_flags: Record<string, boolean>;
+  updated_at?: string;
+}
+
+export interface AdminFinanceStats {
+  total_vip_revenue: number;
+  month_vip_revenue: number;
+  promo_50k_count: number;
+  normal_60k_count: number;
+  total_batch_revenue: number;
+  active_vip_count: number;
+  pending_count: number;
+  monthly_chart: Array<{ month: string; revenue: number; count: number }>;
+}
+
+export interface AdminAuditLog {
+  id: string;
+  admin_email: string;
+  action: string;
+  target_label: string;
+  details?: string;
+  created_at: string;
 }
