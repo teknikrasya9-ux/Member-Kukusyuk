@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { supabase, ADMIN_EMAIL } from '../lib/supabaseClient';
+import { supabase, isStrictAdmin } from '../lib/supabaseClient';
 import {
   UserProfile,
   VipTabId,
@@ -242,6 +242,7 @@ export const VipDashboardPage: React.FC = () => {
   const [isClaimingBrainFood, setIsClaimingBrainFood] = useState(false);
   const [isDownloadingEbook, setIsDownloadingEbook] = useState(false);
   const [isLoggingNutrition, setIsLoggingNutrition] = useState(false);
+  const [authUser, setAuthUser] = useState<{ email?: string | null } | null>(null);
   const [prefilledAiPrompt, setPrefilledAiPrompt] = useState<string | null>(null);
   const [preselectedBatchPkg, setPreselectedBatchPkg] = useState<'Diet' | 'Balance' | 'Bulking'>('Balance');
   const [carriedPromoCode, setCarriedPromoCode] = useState<string | null>(() => {
@@ -267,6 +268,7 @@ export const VipDashboardPage: React.FC = () => {
         const { data: userData } = await supabase.auth.getUser();
         const user = userData?.user;
         if (!user) return;
+        setAuthUser(user);
 
         // 1. Load Profile
         const { data: prof } = await supabase
@@ -276,8 +278,7 @@ export const VipDashboardPage: React.FC = () => {
           .maybeSingle();
 
         const meta = user.user_metadata || {};
-        const isOfficialAdmin =
-          prof?.role === 'admin' || user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+        const isOfficialAdmin = isStrictAdmin(user, prof);
 
         const loadedProfile: UserProfile = {
           id: user.id,
@@ -649,6 +650,7 @@ export const VipDashboardPage: React.FC = () => {
       {/* Left Sidebar */}
       <SidebarVip
         profile={profile}
+        authUser={authUser}
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         isMobileOpen={isMobileSidebarOpen}
@@ -661,6 +663,7 @@ export const VipDashboardPage: React.FC = () => {
           {/* Top Navigation Bar */}
           <TopBarVip
             profile={profile}
+            authUser={authUser}
             activeTracker={activeTracker}
             onOpenMobileMenu={() => setIsMobileSidebarOpen(true)}
             onOpenNotifications={() =>
@@ -858,8 +861,8 @@ export const VipDashboardPage: React.FC = () => {
         </footer>
       </main>
 
-      {/* Conditional Floating Admin Button (ONLY visible if profile.role === 'admin') */}
-      {profile.role === 'admin' && (
+      {/* Conditional Floating Admin Button (ONLY visible if strict admin) */}
+      {isStrictAdmin(authUser, profile) && (
         <div className="fixed bottom-6 right-6 z-50">
           <button
             type="button"

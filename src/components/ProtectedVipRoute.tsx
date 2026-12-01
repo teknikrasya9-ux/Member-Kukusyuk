@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { Clock, XCircle, AlertTriangle, MessageCircle, Upload, Crown, ArrowRight, RotateCw, LogOut } from 'lucide-react';
-import { supabase, ADMIN_EMAIL } from '../lib/supabaseClient';
+import { supabase, isStrictAdmin } from '../lib/supabaseClient';
 import { UserProfile, VipPayment } from '../types/vip';
 
 interface ProtectedVipRouteProps {
@@ -18,6 +18,7 @@ export const ProtectedVipRoute: React.FC<ProtectedVipRouteProps> = ({
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [hasSession, setHasSession] = useState(false);
+  const [authUser, setAuthUser] = useState<{ email?: string | null } | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [latestPayment, setLatestPayment] = useState<VipPayment | null>(null);
   const [maintenanceState, setMaintenanceState] = useState<{ active: boolean; message: string }>({
@@ -36,11 +37,13 @@ export const ProtectedVipRoute: React.FC<ProtectedVipRouteProps> = ({
 
       if (!user) {
         setHasSession(false);
+        setAuthUser(null);
         setLoading(false);
         return;
       }
 
       setHasSession(true);
+      setAuthUser(user);
 
       // Fetch system_settings (maintenance_mode)
       try {
@@ -103,9 +106,7 @@ export const ProtectedVipRoute: React.FC<ProtectedVipRouteProps> = ({
       setLatestPayment(paymentObj);
 
       const meta = user.user_metadata || {};
-      const isOfficialAdmin =
-        fetchedProfile?.role === 'admin' ||
-        user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+      const isOfficialAdmin = isStrictAdmin(user, fetchedProfile);
 
       // Determine effective membership_status
       let status: UserProfile['membership_status'] =
@@ -187,23 +188,23 @@ export const ProtectedVipRoute: React.FC<ProtectedVipRouteProps> = ({
     );
   }
 
-  // 1. Belum login -> Redirect ke /auth
-  if (!hasSession || !profile) {
-    return <Navigate to="/auth" replace />;
-  }
-
-  // 2. Admin route protection
+  // 1. Admin route protection (AdminGuard) — redirect immediately if unauthenticated or not strict admin
   if (requireAdmin) {
-    if (profile.role !== 'admin') {
-      return profile.membership_status === 'active'
+    if (!hasSession || !profile || !isStrictAdmin(authUser, profile)) {
+      return profile?.membership_status === 'active'
         ? <Navigate to="/dashboard" replace />
         : <Navigate to="/introduction" replace />;
     }
     return <>{children}</>;
   }
 
+  // 2. Belum login -> Redirect ke /auth
+  if (!hasSession || !profile) {
+    return <Navigate to="/auth" replace />;
+  }
+
   // Admin can bypass VIP status restriction to inspect /dashboard or /payment
-  if (profile.role === 'admin') {
+  if (isStrictAdmin(authUser, profile)) {
     return <>{children}</>;
   }
 

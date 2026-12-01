@@ -2,9 +2,11 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { UserProfile, DropoffTracker } from '../../types/vip';
 import { getInitials } from './SidebarVip';
+import { isStrictAdmin } from '../../lib/supabaseClient';
 
 interface TopBarVipProps {
   profile: UserProfile;
+  authUser?: { email?: string | null } | null;
   activeTracker?: DropoffTracker | null;
   onOpenMobileMenu: () => void;
   onOpenNotifications?: () => void;
@@ -12,6 +14,7 @@ interface TopBarVipProps {
 
 export const TopBarVip: React.FC<TopBarVipProps> = ({
   profile,
+  authUser,
   activeTracker,
   onOpenMobileMenu,
   onOpenNotifications,
@@ -81,8 +84,8 @@ export const TopBarVip: React.FC<TopBarVipProps> = ({
           <span>Bot WA</span>
         </a>
 
-        {/* Admin Panel Button (ONLY visible if profile.role === 'admin') */}
-        {profile.role === 'admin' && (
+        {/* Admin Panel Button (ONLY visible if strict admin) */}
+        {isStrictAdmin(authUser, profile) && (
           <button
             type="button"
             onClick={() => navigate('/admin/dashboard')}

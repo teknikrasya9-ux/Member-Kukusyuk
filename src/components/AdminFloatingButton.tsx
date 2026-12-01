@@ -1,13 +1,43 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
+import { supabase, isStrictAdmin } from '../lib/supabaseClient';
 
 export const AdminFloatingButton: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const [allowed, setAllowed] = useState(false);
 
-  // Hide on admin portal pages
-  if (location.pathname.startsWith('/admin')) {
+  useEffect(() => {
+    let mounted = true;
+    const check = async () => {
+      try {
+        const { data } = await supabase.auth.getUser();
+        const user = data?.user;
+        if (!user) {
+          if (mounted) setAllowed(false);
+          return;
+        }
+        const { data: prof } = await supabase
+          .from('profiles')
+          .select('role')
+          .eq('id', user.id)
+          .maybeSingle();
+        if (mounted) {
+          setAllowed(isStrictAdmin(user, prof));
+        }
+      } catch {
+        if (mounted) setAllowed(false);
+      }
+    };
+    check();
+    return () => {
+      mounted = false;
+    };
+  }, [location.pathname]);
+
+  // Hide on admin portal pages or if not strict admin
+  if (location.pathname.startsWith('/admin') || !allowed) {
     return null;
   }
 

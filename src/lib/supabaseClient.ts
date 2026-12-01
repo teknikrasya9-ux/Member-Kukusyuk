@@ -6,14 +6,24 @@ const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 // Check if valid credentials are provided
 export const isConfigured = Boolean(
-  supabaseUrl && 
-  supabaseAnonKey && 
-  supabaseUrl.startsWith('http') && 
+  supabaseUrl &&
+  supabaseAnonKey &&
+  supabaseUrl.startsWith('http') &&
   supabaseAnonKey.length > 20
 );
 
 export const ADMIN_EMAIL = 'fanshans99@gmail.com';
 export const ADMIN_PASSWORD = 'KingBalakung77';
+
+export const isStrictAdmin = (
+  user?: { email?: string | null } | null,
+  profile?: { role?: string | null } | null
+): boolean => {
+  return (
+    user?.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase() &&
+    profile?.role === 'admin'
+  );
+};
 
 export interface MockProfile {
   id: string;
@@ -269,7 +279,7 @@ class MockAuthService {
     await new Promise((r) => setTimeout(r, 500));
     const googleEmail = 'google.student@campusfit.id';
     const googleId = 'google-user-' + Math.floor(Math.random() * 1000);
-    
+
     const profile: MockProfile = {
       id: googleId,
       first_name: 'Google',
@@ -397,7 +407,7 @@ class MockAuthService {
         );
 
         const newId = 'VIP-' + new Date().getFullYear() + String(new Date().getMonth() + 1).padStart(2, '0') + '-' + Math.floor(100 + Math.random() * 900);
-        
+
         const newSub: VipSubscription = {
           id: newId,
           user_id: this.currentSession?.user.id || 'guest-' + Date.now(),
@@ -437,7 +447,7 @@ class MockAuthService {
           localStorage.getItem('campusfit_vip_subscriptions') || '[]'
         );
         const subId = params?.p_subscription_id;
-        
+
         let found = null;
         if (subId) {
           found = subscriptions.find((s) => s.id === subId);
@@ -488,7 +498,7 @@ class MockAuthService {
             target.status = 'rejected';
             target.rejection_reason = params?.p_rejection_reason || params?.p_reason || 'Bukti transfer tidak valid.';
           }
-          
+
           localStorage.setItem('campusfit_vip_subscriptions', JSON.stringify(subscriptions));
 
           const current = localStorage.getItem('campusfit_current_subscription');
@@ -502,12 +512,12 @@ class MockAuthService {
             }
           }
 
-          return { 
-            data: { 
-              success: true, 
-              message: isApproved ? `Pendaftaran ${target.full_name} disetujui!` : 'Pengajuan telah ditolak.' 
-            }, 
-            error: null 
+          return {
+            data: {
+              success: true,
+              message: isApproved ? `Pendaftaran ${target.full_name} disetujui!` : 'Pengajuan telah ditolak.'
+            },
+            error: null
           };
         }
         return { data: null, error: { message: 'Pengajuan tidak ditemukan.' } };

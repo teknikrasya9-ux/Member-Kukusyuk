@@ -2,11 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Logo } from './Logo';
 import { Crown, ShieldCheck, CreditCard, Clock, User, LogOut, Menu, X, ExternalLink } from 'lucide-react';
-import { supabase, ADMIN_EMAIL } from '../lib/supabaseClient';
+import { supabase, isStrictAdmin } from '../lib/supabaseClient';
 
 export const Navbar: React.FC = () => {
   const location = useLocation();
   const [currentUser, setCurrentUser] = useState<any>(null);
+  const [currentProfile, setCurrentProfile] = useState<{ role?: string | null } | null>(null);
   const [hasWaitingVerification, setHasWaitingVerification] = useState<boolean>(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -15,6 +16,16 @@ export const Navbar: React.FC = () => {
       const { data } = await supabase.auth.getUser();
       if (data?.user) {
         setCurrentUser(data.user);
+        try {
+          const { data: prof } = await supabase
+            .from('profiles')
+            .select('role')
+            .eq('id', data.user.id)
+            .maybeSingle();
+          setCurrentProfile(prof || null);
+        } catch {
+          setCurrentProfile(null);
+        }
         try {
           const res = await supabase.rpc('get_my_vip_subscription');
           const sub = res?.data;
@@ -29,6 +40,7 @@ export const Navbar: React.FC = () => {
         }
       } else {
         setCurrentUser(null);
+        setCurrentProfile(null);
         setHasWaitingVerification(false);
       }
     };
@@ -40,7 +52,7 @@ export const Navbar: React.FC = () => {
     return null;
   }
 
-  const isAdmin = currentUser?.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+  const isAdmin = isStrictAdmin(currentUser, currentProfile);
 
   const navLinks = [
     { path: '/introduction', label: 'VIP Membership', icon: Crown },

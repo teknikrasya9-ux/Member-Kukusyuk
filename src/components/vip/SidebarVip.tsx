@@ -1,10 +1,11 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { UserProfile, VipTabId } from '../../types/vip';
-import { supabase } from '../../lib/supabaseClient';
+import { supabase, isStrictAdmin } from '../../lib/supabaseClient';
 
 interface SidebarVipProps {
   profile: UserProfile;
+  authUser?: { email?: string | null } | null;
   activeTab: VipTabId;
   onSelectTab: (tab: VipTabId) => void;
   isMobileOpen: boolean;
@@ -48,6 +49,7 @@ const formatShortDate = (iso?: string | null, withYear = false): string => {
 
 export const SidebarVip: React.FC<SidebarVipProps> = ({
   profile,
+  authUser,
   activeTab,
   onSelectTab,
   isMobileOpen,
@@ -209,8 +211,8 @@ export const SidebarVip: React.FC<SidebarVipProps> = ({
               );
             })}
 
-            {/* Admin Panel Link (ONLY for Admin Role) */}
-            {profile.role === 'admin' && (
+            {/* Admin Panel Link (ONLY for Strict Admin) */}
+            {isStrictAdmin(authUser, profile) && (
               <div className="pt-2 mt-2 border-t border-stone-800/80">
                 <button
                   type="button"
