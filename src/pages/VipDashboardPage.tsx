@@ -21,6 +21,8 @@ import { GratisOngkirTab } from '../components/vip/GratisOngkirTab';
 import { AsistenAiTab } from '../components/vip/AsistenAiTab';
 import { KodePromoTab } from '../components/vip/KodePromoTab';
 import { BatchPoTab } from '../components/vip/BatchPoTab';
+import { EbookKosTab } from '../components/vip/EbookKosTab';
+import { DropoffTab } from '../components/vip/DropoffTab';
 import { TermsModal } from '../components/TermsModal';
 
 const DEFAULT_BATCH_MENU: BatchPoMenu = {
@@ -40,28 +42,71 @@ const DEFAULT_BATCH_MENU: BatchPoMenu = {
 
 const DEFAULT_TRACKERS: DropoffTracker[] = [
   {
-    id: 'tr-unair-b',
+    id: 'tr-unair-fisip',
     campus_key: 'unair-b',
     campus_label: 'UNAIR B',
-    faculty_lobby: 'UNAIR Kampus B • Lobi FISIP',
-    eta_window: '11.30 - 12.00 WIB',
+    faculty_lobby: 'Lobi FISIP, Kampus B',
+    eta_window: '11.45 - 12.00 WIB',
+    eta_exact: '11:50',
+    eta_countdown_label: '±15 Menit Lagi Menuju Lobi',
     delivery_time_badge: 'Hari Ini 11:45',
-    current_step: 3,
-    courier_name: 'Mas Bagus',
+    batch_code: '#KL-0824 | Batch Siang UNAIR B',
+    current_step: 2,
+    progress_percent: 78,
+    current_street: 'Jl. Kertajaya Indah',
+    thermal_temp_c: 68,
+    drop_spot_title: 'Meja Drop-off Satpam Lobi Utama',
+    drop_spot_detail: 'Sisi kanan pintu masuk lift Gedung A FISIP',
+    courier_name: 'Mas Bagus Prasetyo',
     courier_initials: 'MB',
+    courier_rating: 4.9,
+    courier_vehicle: 'Motor Listrik Kukusyuk #03 • Plat L 4219 KU',
     courier_wa: '6285640743918',
     is_active: true,
   },
   {
-    id: 'tr-its',
-    campus_key: 'its',
-    campus_label: 'ITS Sukolilo',
-    faculty_lobby: 'ITS Sukolilo • Gedung Pusat',
-    eta_window: '11.40 - 12.10 WIB',
-    delivery_time_badge: 'Hari Ini 11:50',
+    id: 'tr-unair-feb',
+    campus_key: 'unair-feb',
+    campus_label: 'FEB UNAIR B',
+    faculty_lobby: 'Lobi FEB, Kampus B',
+    eta_window: '11.45 - 12.00 WIB',
+    eta_exact: '11:52',
+    eta_countdown_label: '±18 Menit Lagi Menuju Lobi',
+    delivery_time_badge: 'Hari Ini 11:52',
+    batch_code: '#KL-0824 | Batch Siang UNAIR B',
     current_step: 2,
+    progress_percent: 72,
+    current_street: 'Jl. Dharmawangsa',
+    thermal_temp_c: 69,
+    drop_spot_title: 'Lobi Hall Utama FEB Dharmawangsa',
+    drop_spot_detail: 'Meja resepsionis sebelah kiri pintu kaca utama',
+    courier_name: 'Mas Bagus Prasetyo',
+    courier_initials: 'MB',
+    courier_rating: 4.9,
+    courier_vehicle: 'Motor Listrik Kukusyuk #03 • Plat L 4219 KU',
+    courier_wa: '6285640743918',
+    is_active: true,
+  },
+  {
+    id: 'tr-unair-fib',
+    campus_key: 'unair-fib',
+    campus_label: 'FIB UNAIR B',
+    faculty_lobby: 'Lobi FIB, Kampus B',
+    eta_window: '11.45 - 12.00 WIB',
+    eta_exact: '11:55',
+    eta_countdown_label: '±20 Menit Lagi Menuju Lobi',
+    delivery_time_badge: 'Hari Ini 11:55',
+    batch_code: '#KL-0824 | Batch Siang UNAIR B',
+    current_step: 2,
+    progress_percent: 65,
+    current_street: 'Jl. Airlangga',
+    thermal_temp_c: 68,
+    drop_spot_title: 'Gazebo & Lobi FIB Kampus B',
+    drop_spot_detail: 'Meja informasi lobi depan FIB',
     courier_name: 'Mas Dimas',
     courier_initials: 'MD',
+    courier_rating: 4.9,
+    courier_vehicle: 'Motor Listrik Kukusyuk #05 • Plat L 5102 KU',
     courier_wa: '6285640743918',
     is_active: true,
   },
@@ -71,23 +116,20 @@ const DEFAULT_TRACKERS: DropoffTracker[] = [
     campus_label: 'UPN Rungkut',
     faculty_lobby: 'Lobi FEB, UPN Veteran Jatim',
     eta_window: '11.35 - 12.05 WIB',
-    delivery_time_badge: 'Hari Ini 11:45',
+    eta_exact: '11:48',
+    eta_countdown_label: '±14 Menit Lagi Menuju Lobi',
+    delivery_time_badge: 'Hari Ini 11:48',
+    batch_code: '#KL-0825 | Batch Siang Rungkut',
     current_step: 3,
+    progress_percent: 92,
+    current_street: 'Jl. Rungkut Madya',
+    thermal_temp_c: 70,
+    drop_spot_title: 'Pos Satpam Lobi FEB UPN Veteran Jatim',
+    drop_spot_detail: 'Meja drop-off sebelah kanan pintu utama FEB',
     courier_name: 'Mas Rizky',
     courier_initials: 'MR',
-    courier_wa: '6285640743918',
-    is_active: true,
-  },
-  {
-    id: 'tr-unesa',
-    campus_key: 'unesa',
-    campus_label: 'UNESA Lidah',
-    faculty_lobby: 'UNESA Lidah Wetan • Lobi Rektorat',
-    eta_window: '11.45 - 12.15 WIB',
-    delivery_time_badge: 'Hari Ini 12:00',
-    current_step: 2,
-    courier_name: 'Mas Fajar',
-    courier_initials: 'MF',
+    courier_rating: 4.9,
+    courier_vehicle: 'Motor Listrik Kukusyuk #07 • Plat L 6318 KU',
     courier_wa: '6285640743918',
     is_active: true,
   },
@@ -702,6 +744,24 @@ export const VipDashboardPage: React.FC = () => {
                   }
                 }}
                 onShowToast={showToast}
+              />
+            ) : activeTab === 'ebook' ? (
+              <EbookKosTab
+                profile={profile}
+                ebook={ebook}
+                onShowToast={showToast}
+              />
+            ) : activeTab === 'dropoff' ? (
+              <DropoffTab
+                profile={profile}
+                trackers={trackers}
+                selectedCampusKey={selectedCampusKey}
+                onSelectSpotAndUpdateProfile={async (tracker) => {
+                  setSelectedCampusKey(tracker.campus_key);
+                  await handleUpdateProfile({ faculty_lobby: tracker.faculty_lobby });
+                  showToast(`Titik drop-off diubah ke ${tracker.faculty_lobby}`, 'success');
+                }}
+                onBackToOverview={() => setActiveTab('overview')}
               />
             ) : (
               <DetailTabs

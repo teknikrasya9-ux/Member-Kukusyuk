@@ -211,12 +211,43 @@ export interface DropoffTracker {
   campus_label: string;
   faculty_lobby: string;
   eta_window: string;
+  eta_exact?: string;
+  eta_countdown_label?: string;
   delivery_time_badge: string;
+  batch_code?: string;
   current_step: number; // 1 to 4
+  progress_percent?: number;
+  current_street?: string;
+  thermal_temp_c?: number;
+  drop_spot_title?: string;
+  drop_spot_detail?: string;
+  map_image_url?: string;
   courier_name: string;
   courier_initials: string;
+  courier_rating?: number;
+  courier_vehicle?: string;
   courier_wa: string;
+  proof_photo_url?: string;
+  pickup_instruction?: string;
   is_active: boolean;
+}
+
+export interface DropoffDelivery {
+  id: string;
+  user_id: string;
+  delivery_date: string;
+  day_title: string;
+  menu_name: string;
+  calories?: number;
+  protein_g?: number;
+  portions?: number;
+  menu_image_url?: string;
+  arrival_note: string;
+  pickup_note: string;
+  courier_name: string;
+  status: 'Selesai' | 'Sedang Jalan';
+  proof_photo_url?: string;
+  pickup_instruction?: string;
 }
 
 export interface BrainFoodClaim {
@@ -286,10 +317,38 @@ export interface EbookItem {
   title: string;
   subtitle?: string;
   description: string;
+  version?: string;
   version_label: string;
+  author_name?: string;
+  author_bio?: string;
+  format_label?: string;
   file_size_label: string;
   pages_count: number;
+  rating?: number;
+  reader_count?: number;
   cover_url: string;
   storage_path: string;
+  audio_storage_path?: string;
+  bundle_zip_path?: string;
   chapters: EbookChapter[];
+}
+
+export interface EbookResource {
+  id: string;
+  ebook_id?: string;
+  title: string;
+  subtitle: string;
+  icon_name: string;
+  storage_path: string;
+  sort_order: number;
+}
+
+export interface EbookReview {
+  id: string;
+  reviewer_name: string;
+  campus_label: string;
+  avatar_initial: string;
+  avatar_bg_class?: string;
+  quote: string;
+  rating: number;
 }
