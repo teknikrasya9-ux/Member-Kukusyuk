@@ -19,6 +19,8 @@ import { OverviewTab } from '../components/vip/OverviewTab';
 import { DetailTabs } from '../components/vip/DetailTabs';
 import { GratisOngkirTab } from '../components/vip/GratisOngkirTab';
 import { AsistenAiTab } from '../components/vip/AsistenAiTab';
+import { KodePromoTab } from '../components/vip/KodePromoTab';
+import { BatchPoTab } from '../components/vip/BatchPoTab';
 import { TermsModal } from '../components/TermsModal';
 
 const DEFAULT_BATCH_MENU: BatchPoMenu = {
@@ -197,6 +199,14 @@ export const VipDashboardPage: React.FC = () => {
   const [isDownloadingEbook, setIsDownloadingEbook] = useState(false);
   const [isLoggingNutrition, setIsLoggingNutrition] = useState(false);
   const [preselectedBatchPkg, setPreselectedBatchPkg] = useState<'Diet' | 'Balance' | 'Bulking'>('Balance');
+  const [carriedPromoCode, setCarriedPromoCode] = useState<string | null>(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('promo')?.toUpperCase() || null;
+    } catch {
+      return null;
+    }
+  });
 
   // Toast State (Replaces native alert())
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'info' | 'error' } | null>(null);
@@ -652,6 +662,46 @@ export const VipDashboardPage: React.FC = () => {
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
                 onBackToOverview={() => setActiveTab('overview')}
+              />
+            ) : activeTab === 'promo' ? (
+              <KodePromoTab
+                profile={profile}
+                voucherUsages={voucherUsages}
+                onApplyPromoToBatchPo={(code) => {
+                  setCarriedPromoCode(code);
+                  try {
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('promo', code);
+                    window.history.replaceState({}, '', url.toString());
+                  } catch {
+                    // ignore
+                  }
+                  setActiveTab('batch-po');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                  showToast(`Kupon ${code} dipilih & diterapkan ke Keranjang Batch PO!`, 'success');
+                }}
+                onShowToast={showToast}
+                onBackToOverview={() => setActiveTab('overview')}
+              />
+            ) : activeTab === 'batch-po' ? (
+              <BatchPoTab
+                profile={profile}
+                batchMenu={batchMenu}
+                onBatchQuotaUpdated={(newBooked) =>
+                  setBatchMenu((prev) => ({ ...prev, booked_quota: newBooked }))
+                }
+                carriedPromoCode={carriedPromoCode}
+                onClearCarriedPromo={() => {
+                  setCarriedPromoCode(null);
+                  try {
+                    const url = new URL(window.location.href);
+                    url.searchParams.delete('promo');
+                    window.history.replaceState({}, '', url.toString());
+                  } catch {
+                    // ignore
+                  }
+                }}
+                onShowToast={showToast}
               />
             ) : (
               <DetailTabs

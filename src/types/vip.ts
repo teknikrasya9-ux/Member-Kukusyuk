@@ -121,15 +121,73 @@ export interface VipPayment {
 
 export interface BatchPoMenu {
   id: string;
+  batch_code?: string;
   batch_label: string;
   period_label: string;
   closes_at: string;
+  dropoff_date_label?: string;
+  dropoff_location_label?: string;
+  bundle_title?: string;
+  bundle_bonus?: string;
+  bundle_price?: number;
+  bundle_savings?: number;
+  timeline_step?: number; // 1..4
   title: string;
   description: string;
   image_url?: string;
   total_quota: number;
   booked_quota: number;
   is_active: boolean;
+}
+
+export interface BatchPoItem {
+  id: string;
+  batch_id: string;
+  day_key: 'senin' | 'selasa' | 'rabu' | 'kamis' | 'jumat';
+  day_label: string;
+  badge_top: string;
+  badge_diet: string;
+  title: string;
+  description: string;
+  image_url: string;
+  calories: number;
+  protein_g: number;
+  fat_g: number;
+  carbs_g: number;
+  vip_price: number;
+  normal_price: number;
+  discount_badge: string;
+  sort_order: number;
+}
+
+export interface BatchCartItem {
+  id: string;
+  item_id?: string;
+  day: string;
+  name: string;
+  price: number;
+  qty: number;
+  boxes_per_unit?: number;
+  is_bundle?: boolean;
+}
+
+export interface BatchPoOrder {
+  id: string;
+  user_id: string;
+  batch_id: string;
+  order_code: string;
+  period_label: string;
+  menu_summary: string;
+  subtitle_label: string;
+  total_boxes: number;
+  subtotal: number;
+  discount_amount: number;
+  total_paid: number;
+  promo_code?: string | null;
+  dropoff_location?: string;
+  dropoff_status: string;
+  items: BatchCartItem[];
+  created_at: string;
 }
 
 export interface BatchPoBooking {
@@ -173,9 +231,21 @@ export interface BrainFoodClaim {
 export interface VipPromoCode {
   id: string;
   code: string;
+  category?: 'harian' | 'bulanan' | 'grup' | 'snack' | 'merchant' | 'membership';
   title: string;
   description: string;
+  discount_type?: 'flat' | 'percent' | 'item';
   discount_amount: number;
+  min_spend?: number;
+  min_qty?: number;
+  max_discount?: number | null;
+  max_uses_per_user?: number | null;
+  value_headline?: string;
+  value_sublabel?: string;
+  terms_row_1_label?: string;
+  terms_row_1_value?: string;
+  terms_row_2_label?: string;
+  terms_row_2_value?: string;
   badge_label: string;
   valid_until: string;
   is_vip_only: boolean;
@@ -188,6 +258,8 @@ export interface VoucherUsage {
   promo_code: string;
   saved_amount: number;
   order_description: string;
+  menu_summary?: string;
+  status?: string;
   used_at: string;
 }
 

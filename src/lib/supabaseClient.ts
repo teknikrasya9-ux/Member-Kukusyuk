@@ -569,6 +569,54 @@ class MockAuthService {
       }
     }
 
+    // 8. checkout_batch_po_cart
+    if (functionName === 'checkout_batch_po_cart') {
+      try {
+        const orders = JSON.parse(localStorage.getItem('campusfit_batch_po_orders') || '[]');
+        const orderCode = '#B43-' + Math.floor(1000 + Math.random() * 9000);
+        const newOrder = {
+          id: 'ord-' + Date.now(),
+          user_id: this.currentSession?.user?.id || 'mock-user-123',
+          batch_id: params?.p_batch_id || 'batch-43',
+          order_code: orderCode,
+          period_label: params?.p_period_label || '25 - 29 Nov 2024',
+          menu_summary: params?.p_menu_summary || 'Menu Batch PO VIP',
+          subtitle_label: params?.p_subtitle_label || 'Drop-off Lobi Kampus VIP',
+          total_boxes: params?.p_total_boxes || 1,
+          subtotal: params?.p_subtotal || 0,
+          discount_amount: params?.p_discount_amount || 0,
+          total_paid: params?.p_total_paid || 0,
+          promo_code: params?.p_promo_code || null,
+          dropoff_location: params?.p_dropoff_location || 'Lobi FISIP & FEB UNAIR B',
+          dropoff_status: 'Menunggu Jadwal Masak',
+          items: params?.p_items || [],
+          created_at: new Date().toISOString(),
+        };
+        orders.unshift(newOrder);
+        localStorage.setItem('campusfit_batch_po_orders', JSON.stringify(orders));
+
+        // If promo code used, also record in voucher_usages
+        if (params?.p_promo_code && (params?.p_discount_amount || 0) > 0) {
+          const usages = JSON.parse(localStorage.getItem('campusfit_voucher_usages') || '[]');
+          usages.unshift({
+            id: 'vu-' + Date.now(),
+            user_id: this.currentSession?.user?.id || 'mock-user-123',
+            promo_code: params.p_promo_code,
+            saved_amount: params.p_discount_amount,
+            order_description: params.p_menu_summary || 'Batch PO VIP',
+            menu_summary: `${params.p_menu_summary} (${orderCode})`,
+            status: 'Berhasil Digunakan',
+            used_at: new Date().toISOString(),
+          });
+          localStorage.setItem('campusfit_voucher_usages', JSON.stringify(usages));
+        }
+
+        return { data: { success: true, order_code: orderCode, order: newOrder }, error: null };
+      } catch (err: any) {
+        return { data: null, error: { message: err.message } };
+      }
+    }
+
     // 6. reject_vip_subscription
     if (functionName === 'reject_vip_subscription') {
       try {
@@ -632,6 +680,9 @@ class MockAuthService {
       }
       if (tableName === 'free_shipping_transactions') {
         return JSON.parse(localStorage.getItem('campusfit_free_shipping_tx') || '[]');
+      }
+      if (tableName === 'batch_po_orders') {
+        return JSON.parse(localStorage.getItem('campusfit_batch_po_orders') || '[]');
       }
       return [];
     };
