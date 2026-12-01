@@ -23,6 +23,8 @@ import { KodePromoTab } from '../components/vip/KodePromoTab';
 import { BatchPoTab } from '../components/vip/BatchPoTab';
 import { EbookKosTab } from '../components/vip/EbookKosTab';
 import { DropoffTab } from '../components/vip/DropoffTab';
+import { BrainFoodTab } from '../components/vip/BrainFoodTab';
+import { MealTrackerTab } from '../components/vip/MealTrackerTab';
 import { TermsModal } from '../components/TermsModal';
 
 const DEFAULT_BATCH_MENU: BatchPoMenu = {
@@ -240,6 +242,7 @@ export const VipDashboardPage: React.FC = () => {
   const [isClaimingBrainFood, setIsClaimingBrainFood] = useState(false);
   const [isDownloadingEbook, setIsDownloadingEbook] = useState(false);
   const [isLoggingNutrition, setIsLoggingNutrition] = useState(false);
+  const [prefilledAiPrompt, setPrefilledAiPrompt] = useState<string | null>(null);
   const [preselectedBatchPkg, setPreselectedBatchPkg] = useState<'Diet' | 'Balance' | 'Bulking'>('Balance');
   const [carriedPromoCode, setCarriedPromoCode] = useState<string | null>(() => {
     try {
@@ -704,6 +707,8 @@ export const VipDashboardPage: React.FC = () => {
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
                 onBackToOverview={() => setActiveTab('overview')}
+                prefilledPrompt={prefilledAiPrompt}
+                onClearPrefilledPrompt={() => setPrefilledAiPrompt(null)}
               />
             ) : activeTab === 'promo' ? (
               <KodePromoTab
@@ -762,6 +767,32 @@ export const VipDashboardPage: React.FC = () => {
                   showToast(`Titik drop-off diubah ke ${tracker.faculty_lobby}`, 'success');
                 }}
                 onBackToOverview={() => setActiveTab('overview')}
+              />
+            ) : activeTab === 'brain-food' ? (
+              <BrainFoodTab
+                profile={profile}
+                claims={brainFoodClaim ? [brainFoodClaim] : []}
+                activeMenu={batchMenu}
+                onClaimSuccess={(newClaim) => {
+                  setBrainFoodClaim(newClaim);
+                }}
+                onShowToast={showToast}
+              />
+            ) : activeTab === 'tracker' ? (
+              <MealTrackerTab
+                profile={profile}
+                nutritionLogs={nutritionLogs}
+                onUpdateProfile={handleUpdateProfile}
+                onAskDietitianAi={(prompt) => {
+                  setPrefilledAiPrompt(prompt);
+                  setActiveTab('ai');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                onNavigateToBatchPo={() => {
+                  setActiveTab('batch-po');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                onShowToast={showToast}
               />
             ) : (
               <DetailTabs

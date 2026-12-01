@@ -18,6 +18,8 @@ interface AsistenAiTabProps {
   ) => void;
   onOrderBatchPo: (pkgName: 'Diet' | 'Balance' | 'Bulking') => void;
   onBackToOverview: () => void;
+  prefilledPrompt?: string | null;
+  onClearPrefilledPrompt?: () => void;
 }
 
 const DEFAULT_RECOMMENDED_MENUS: AiRecommendedMenu[] = [
@@ -88,6 +90,8 @@ export const AsistenAiTab: React.FC<AsistenAiTabProps> = ({
   onToggleReminder,
   onOrderBatchPo,
   onBackToOverview,
+  prefilledPrompt,
+  onClearPrefilledPrompt,
 }) => {
   const waAdminNumber = import.meta.env.VITE_WA_ADMIN_NUMBER || '6285640743918';
   const firstName = (profile.full_name || 'Member').split(' ')[0];
@@ -97,6 +101,13 @@ export const AsistenAiTab: React.FC<AsistenAiTabProps> = ({
   const [inputText, setInputText] = useState('');
   const [selectedImageBase64, setSelectedImageBase64] = useState<string | null>(null);
   const [isTyping, setIsTyping] = useState(false);
+
+  useEffect(() => {
+    if (prefilledPrompt) {
+      setInputText(prefilledPrompt);
+      onClearPrefilledPrompt?.();
+    }
+  }, [prefilledPrompt, onClearPrefilledPrompt]);
 
   const [recommendedMenus, setRecommendedMenus] = useState<AiRecommendedMenu[]>(DEFAULT_RECOMMENDED_MENUS);
 

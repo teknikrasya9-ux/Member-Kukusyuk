@@ -36,6 +36,10 @@ export interface UserProfile {
   carbs_target_g?: number;
   fat_target_g?: number;
   fiber_target_g?: number;
+  water_target_ml?: number;
+  sodium_target_mg?: number;
+  diet_goal_label?: string;
+  auto_sync_schedule?: boolean;
   reminder_lunch_enabled?: boolean;
   reminder_hydration_enabled?: boolean;
   reminder_weekly_report?: boolean;
@@ -255,7 +259,12 @@ export interface BrainFoodClaim {
   user_id: string;
   claim_month: string; // 'YYYY-MM'
   item_name: string;
-  status: 'claimed' | 'delivered';
+  variant_name?: string;
+  dropoff_option?: string;
+  dropoff_label?: string;
+  auto_combine_po?: boolean;
+  delivery_note?: string;
+  status: 'claimed' | 'delivered' | 'Selesai Dikonsumsi' | 'Siap Diklaim';
   claimed_at: string;
 }
 
@@ -303,7 +312,30 @@ export interface NutritionLog {
   carbs_g: number;
   fat_g?: number;
   fiber_g: number;
+  sodium_mg?: number;
+  water_ml?: number;
   meal_note?: string;
+}
+
+export interface MealEntry {
+  id: string;
+  user_id: string;
+  entry_date: string; // 'YYYY-MM-DD'
+  meal_slot: 'Sarapan' | 'Makan Siang' | 'Snack' | 'Makan Malam';
+  time_label: string;
+  title: string;
+  subtitle?: string;
+  image_url?: string;
+  badge_label?: string;
+  is_auto_logged?: boolean;
+  is_consumed: boolean;
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  fiber_g: number;
+  sodium_mg: number;
+  created_at?: string;
 }
 
 export interface EbookChapter {

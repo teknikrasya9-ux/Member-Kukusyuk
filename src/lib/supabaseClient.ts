@@ -553,11 +553,16 @@ class MockAuthService {
         if (already) {
           return { data: { success: false, message: 'Sudah diklaim bulan ini.' }, error: null };
         }
+        const variantName = params?.p_variant_name || 'Deep Focus Trail Mix & Artisan Dark Choco';
         const newClaim = {
           id: 'BF-' + Date.now(),
           user_id: userId,
           claim_month: claimMonth,
-          item_name: 'Omega-3 Brain Food Trail Mix',
+          item_name: variantName,
+          variant_name: variantName,
+          dropoff_option: params?.p_dropoff_option || 'lobby',
+          dropoff_label: params?.p_dropoff_label || 'Lobi FISIP Kampus B',
+          auto_combine_po: params?.p_auto_combine_po ?? true,
           status: 'claimed',
           claimed_at: now.toISOString(),
         };
@@ -684,6 +689,9 @@ class MockAuthService {
       if (tableName === 'batch_po_orders') {
         return JSON.parse(localStorage.getItem('campusfit_batch_po_orders') || '[]');
       }
+      if (tableName === 'meal_entries') {
+        return JSON.parse(localStorage.getItem('campusfit_meal_entries') || '[]');
+      }
       return [];
     };
 
@@ -763,6 +771,17 @@ class MockAuthService {
           localStorage.setItem('campusfit_ai_chat_messages', JSON.stringify(updated));
           return { data: withIds, error: null };
         }
+        if (tableName === 'meal_entries') {
+          const entries = JSON.parse(localStorage.getItem('campusfit_meal_entries') || '[]');
+          const withIds = arr.map((m: any) => ({
+            id: m.id || 'meal-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+            created_at: m.created_at || new Date().toISOString(),
+            ...m,
+          }));
+          const updated = [...withIds, ...entries];
+          localStorage.setItem('campusfit_meal_entries', JSON.stringify(updated));
+          return { data: withIds, error: null };
+        }
         return { data: arr, error: null };
       },
       update(updates: any) {
@@ -781,11 +800,34 @@ class MockAuthService {
                   localStorage.setItem('campusfit_mock_session', JSON.stringify(self.currentSession));
                 }
               }
+              if (tableName === 'meal_entries') {
+                const entries = JSON.parse(localStorage.getItem('campusfit_meal_entries') || '[]');
+                const updated = entries.map((e: any) => (e[field] === value ? { ...e, ...updates } : e));
+                localStorage.setItem('campusfit_meal_entries', JSON.stringify(updated));
+              }
               return { data: updates, error: null };
             };
             return {
               single: execUpdate,
               then: (resolve: any) => execUpdate().then(resolve),
+            };
+          }
+        };
+      },
+      delete() {
+        return {
+          eq(field: string, value: any) {
+            const execDelete = async () => {
+              await new Promise((r) => setTimeout(r, 150));
+              if (tableName === 'meal_entries') {
+                const entries = JSON.parse(localStorage.getItem('campusfit_meal_entries') || '[]');
+                const updated = entries.filter((e: any) => e[field] !== value);
+                localStorage.setItem('campusfit_meal_entries', JSON.stringify(updated));
+              }
+              return { data: null, error: null };
+            };
+            return {
+              then: (resolve: any) => execDelete().then(resolve),
             };
           }
         };
