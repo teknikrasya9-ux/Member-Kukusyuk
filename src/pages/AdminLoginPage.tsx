@@ -24,8 +24,8 @@ export const AdminLoginPage: React.FC = () => {
       return;
     }
 
-    if (!password) {
-      setError('Kata sandi wajib diisi.');
+    if (!password || password !== ADMIN_PASSWORD) {
+      setError('Kata sandi admin tidak cocok.');
       return;
     }
 
@@ -46,8 +46,31 @@ export const AdminLoginPage: React.FC = () => {
         throw new Error('Sesi admin gagal dibuat.');
       }
 
+      // Ensure user_metadata and profiles.role reflect admin status
+      try {
+        await supabase.auth.updateUser({
+          data: { role: 'admin', is_vip: true, full_name: 'Admin Kukusyuk' },
+        });
+      } catch {
+        // non-blocking
+      }
+
+      try {
+        await supabase
+          .from('profiles')
+          .upsert({
+            id: data.user.id,
+            email: emailTrimmed,
+            full_name: 'Admin Kukusyuk',
+            role: 'admin',
+            membership_status: 'active',
+          });
+      } catch {
+        // non-blocking
+      }
+
       // 3. Direct to Admin Dashboard
-      navigate('/admin/dashboard');
+      navigate('/admin/dashboard', { replace: true });
     } catch (err: any) {
       console.error('Admin login error:', err);
       setError(err?.message || 'Email atau kata sandi admin tidak cocok. Periksa kembali.');

@@ -106,7 +106,13 @@ export const ProtectedVipRoute: React.FC<ProtectedVipRouteProps> = ({
       setLatestPayment(paymentObj);
 
       const meta = user.user_metadata || {};
-      const isOfficialAdmin = isStrictAdmin(user, fetchedProfile);
+      const effectiveRoleSource = {
+        role:
+          fetchedProfile?.role === 'admin' || meta?.role === 'admin'
+            ? 'admin'
+            : fetchedProfile?.role || 'member',
+      };
+      const isOfficialAdmin = isStrictAdmin(user, effectiveRoleSource);
 
       // Determine effective membership_status
       let status: UserProfile['membership_status'] =

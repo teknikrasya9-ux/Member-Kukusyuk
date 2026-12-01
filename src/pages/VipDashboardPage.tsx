@@ -278,7 +278,13 @@ export const VipDashboardPage: React.FC = () => {
           .maybeSingle();
 
         const meta = user.user_metadata || {};
-        const isOfficialAdmin = isStrictAdmin(user, prof);
+        const effectiveRoleSource = {
+          role:
+            prof?.role === 'admin' || meta?.role === 'admin'
+              ? 'admin'
+              : prof?.role || 'member',
+        };
+        const isOfficialAdmin = isStrictAdmin(user, effectiveRoleSource);
 
         const loadedProfile: UserProfile = {
           id: user.id,
