@@ -23,6 +23,7 @@ import { AdminFinanceStats, SystemSettings, VipPromoCode } from '../../types/vip
 interface AdminMasterControlTabProps {
   stats: AdminFinanceStats;
   pendingPayments: VipSubscription[];
+  queueError?: string | null;
   promoCodes: VipPromoCode[];
   systemSettings: SystemSettings;
   subTab: 'verifikasi' | 'promo' | 'preview';
@@ -45,6 +46,7 @@ const VIP_SHORTCUTS = [
 export const AdminMasterControlTab: React.FC<AdminMasterControlTabProps> = ({
   stats,
   pendingPayments,
+  queueError,
   promoCodes,
   systemSettings,
   subTab,
@@ -80,18 +82,19 @@ export const AdminMasterControlTab: React.FC<AdminMasterControlTabProps> = ({
   const openProofModal = async (payment: VipSubscription) => {
     setProofPayment(payment);
     setProofSignedUrl(null);
-    if (!payment.payment_proof_url) return;
+    const proofPath = payment.proof_url || payment.payment_proof_url;
+    if (!proofPath) return;
     setProofLoading(true);
     try {
-      if (
-        payment.payment_proof_url.startsWith('http') ||
-        payment.payment_proof_url.startsWith('data:')
-      ) {
-        setProofSignedUrl(payment.payment_proof_url);
+      if (proofPath.startsWith('http') || proofPath.startsWith('data:')) {
+        setProofSignedUrl(proofPath);
       } else {
-        const { data } = await supabase.storage
+        const { data, error } = await supabase.storage
           .from('payment-proofs')
-          .createSignedUrl(payment.payment_proof_url, 600);
+          .createSignedUrl(proofPath, 300);
+        if (error) {
+          onShowToast(error.message || 'Gagal mengambil URL bukti QRIS.', 'error');
+        }
         setProofSignedUrl(data?.signedUrl || null);
       }
     } catch {
@@ -375,7 +378,15 @@ export const AdminMasterControlTab: React.FC<AdminMasterControlTabProps> = ({
             </span>
           </div>
 
-          {pendingPayments.length === 0 ? (
+          {queueError ? (
+            <div className="p-6 rounded-xl bg-[#ffdad6] border-2 border-[#ba1a1a] text-[#93000a] space-y-1">
+              <p className="font-bold text-sm flex items-center gap-2">
+                <XCircle className="w-4 h-4 shrink-0" />
+                Gagal memuat antrean dari public.vip_payments
+              </p>
+              <p className="text-xs font-mono">{queueError}</p>
+            </div>
+          ) : pendingPayments.length === 0 ? (
             <div className="p-8 rounded-xl bg-[#fbf8fc] border-2 border-dashed border-slate-300 text-center space-y-1">
               <CheckCircle2 className="w-8 h-8 text-[#00652c] mx-auto" />
               <p className="font-bold text-sm text-[#1b1b1e]">Antrean Verifikasi Bersih!</p>
@@ -407,7 +418,7 @@ export const AdminMasterControlTab: React.FC<AdminMasterControlTabProps> = ({
                             {payment.full_name}
                           </h3>
                           <span className="px-2 py-0.5 rounded-md bg-[#6cf8bb] text-[#004d20] text-[11px] font-bold border border-[#1b1b1e]">
-                            {payment.job_status || 'Mahasiswa'}
+                            {payment.occupation || payment.job_status || 'Mahasiswa'}
                           </span>
                           <span className="px-2 py-0.5 rounded-md bg-[#ffdad6] text-[#93000a] text-[11px] font-bold border border-[#1b1b1e]">
                             Menunggu Verifikasi
@@ -417,7 +428,7 @@ export const AdminMasterControlTab: React.FC<AdminMasterControlTabProps> = ({
                           <span>
                             WhatsApp:{' '}
                             <strong className="text-[#1b1b1e]">
-                              {payment.phone_number || '-'}
+                              {payment.whatsapp || payment.phone_number || '-'}
                             </strong>
                           </span>
                           <span>
@@ -430,7 +441,7 @@ export const AdminMasterControlTab: React.FC<AdminMasterControlTabProps> = ({
                             <QrCode className="w-3.5 h-3.5 text-[#00652c]" />
                             Nominal:{' '}
                             <strong className="text-[#00652c]">
-                              Rp {(payment.amount || 50000).toLocaleString('id-ID')}
+                              Rp {(payment.final_amount ?? payment.amount ?? 50000).toLocaleString('id-ID')}
                             </strong>
                           </span>
                         </div>
@@ -668,7 +679,7 @@ export const AdminMasterControlTab: React.FC<AdminMasterControlTabProps> = ({
                 <div className="flex justify-between pt-2 border-t border-slate-300">
                   <span>Total Bayar:</span>
                   <strong className="text-[#00652c]">
-                    Rp {(proofPayment.amount || 50000).toLocaleString('id-ID')}
+                    Rp {(proofPayment.final_amount ?? proofPayment.amount ?? 50000).toLocaleString('id-ID')}
                   </strong>
                 </div>
               </div>

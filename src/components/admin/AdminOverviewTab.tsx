@@ -40,8 +40,8 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
       const q = search.toLowerCase();
       return (
         p.full_name?.toLowerCase().includes(q) ||
-        p.active_email?.toLowerCase().includes(q) ||
-        p.phone_number?.toLowerCase().includes(q) ||
+        (p.email || p.active_email || '').toLowerCase().includes(q) ||
+        (p.whatsapp || p.phone_number || '').toLowerCase().includes(q) ||
         (p.promo_code || '').toLowerCase().includes(q)
       );
     });
@@ -73,10 +73,10 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
     const rows = filteredPayments.map((p) => [
       p.id,
       `"${(p.full_name || '').replace(/"/g, '""')}"`,
-      p.active_email,
-      p.phone_number,
+      p.email || p.active_email || '-',
+      p.whatsapp || p.phone_number || '-',
       p.promo_code || '-',
-      p.amount || 50000,
+      p.final_amount ?? p.amount ?? 50000,
       p.status,
       p.created_at,
     ]);
@@ -300,16 +300,16 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
                     <tr key={p.id} className="border-b border-slate-200 hover:bg-[#fbf8fc]">
                       <td className="py-3 px-3">
                         <p className="font-bold text-[#1b1b1e]">{p.full_name}</p>
-                        <p className="text-[11px] text-slate-500">{p.active_email}</p>
+                        <p className="text-[11px] text-slate-500">{p.email || p.active_email || '-'}</p>
                       </td>
-                      <td className="py-3 px-3 font-medium">{p.phone_number || '-'}</td>
+                      <td className="py-3 px-3 font-medium">{p.whatsapp || p.phone_number || '-'}</td>
                       <td className="py-3 px-3">
                         <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-300 font-mono text-[11px] font-bold">
                           {p.promo_code || '-'}
                         </span>
                       </td>
                       <td className="py-3 px-3 font-bold text-[#00652c]">
-                        {formatRupiah(p.amount || 50000)}
+                        {formatRupiah(p.final_amount ?? p.amount ?? 50000)}
                       </td>
                       <td className="py-3 px-3">
                         <span

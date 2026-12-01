@@ -117,6 +117,7 @@ export const AdminDashboardPage: React.FC = () => {
   const [stats, setStats] = useState<AdminFinanceStats>(DEFAULT_FINANCE_STATS);
   const [payments, setPayments] = useState<VipSubscription[]>([]);
   const [pendingQueue, setPendingQueue] = useState<VipSubscription[]>([]);
+  const [queueError, setQueueError] = useState<string | null>(null);
   const [promoCodes, setPromoCodes] = useState<VipPromoCode[]>([]);
   const [systemSettings, setSystemSettings] = useState<SystemSettings>(DEFAULT_SETTINGS);
   const [batches, setBatches] = useState<BatchPoMenu[]>([]);
@@ -182,7 +183,14 @@ export const AdminDashboardPage: React.FC = () => {
 
       if (statsRes.data) setStats(statsRes.data as AdminFinanceStats);
       if (allPaymentsRes.data) setPayments(allPaymentsRes.data as VipSubscription[]);
-      if (pendingRes.data) setPendingQueue(pendingRes.data as VipSubscription[]);
+      if (pendingRes.error) {
+        console.error('Error fetching pending vip_payments:', pendingRes.error);
+        setQueueError(pendingRes.error.message);
+        setPendingQueue([]);
+      } else {
+        setQueueError(null);
+        setPendingQueue((pendingRes.data || []) as VipSubscription[]);
+      }
       if (promoRes.data && promoRes.data.length > 0) setPromoCodes(promoRes.data as VipPromoCode[]);
       if (settingsRes.data && settingsRes.data.length > 0) {
         setSystemSettings({ ...DEFAULT_SETTINGS, ...(settingsRes.data[0] as SystemSettings) });
@@ -219,10 +227,7 @@ export const AdminDashboardPage: React.FC = () => {
     navigate('/admin/login', { replace: true });
   };
 
-  const pendingPayments =
-    pendingQueue.length > 0
-      ? pendingQueue
-      : payments.filter((p) => p.status === 'pending' || p.status === 'waiting_confirmation');
+  const pendingPayments = pendingQueue;
 
   const SidebarContent = (
     <div className="h-full flex flex-col justify-between py-5">
@@ -402,6 +407,7 @@ export const AdminDashboardPage: React.FC = () => {
             <AdminMasterControlTab
               stats={stats}
               pendingPayments={pendingPayments}
+              queueError={queueError}
               promoCodes={promoCodes}
               systemSettings={systemSettings}
               subTab={masterSubTab}

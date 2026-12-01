@@ -137,7 +137,7 @@ export const AdminApprovalsPage: React.FC = () => {
   const approvedCount = subscriptions.filter((s) => s.status === 'approved').length;
   const totalRevenue = subscriptions
     .filter((s) => s.status === 'approved')
-    .reduce((sum, s) => sum + s.amount, 0);
+    .reduce((sum, s) => sum + (s.final_amount ?? s.amount ?? 0), 0);
 
   return (
     <div className="relative min-h-screen w-full pt-20 pb-16 px-4 sm:px-6 lg:px-8 flex flex-col items-center justify-start overflow-x-hidden">
@@ -337,28 +337,28 @@ export const AdminApprovalsPage: React.FC = () => {
                           </span>
                           <div className="flex items-center gap-1.5 mt-0.5">
                             <a
-                              href={`https://wa.me/${sub.phone_number.replace(/\+/g, '')}`}
+                              href={`https://wa.me/${(sub.whatsapp || sub.phone_number || '').replace(/\+/g, '')}`}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="text-xs font-semibold text-emerald-800 hover:text-emerald-950 underline inline-flex items-center gap-1"
                             >
                               <MessageCircle className="w-3 h-3 text-emerald-600" />
-                              <span>{sub.phone_number}</span>
+                              <span>{sub.whatsapp || sub.phone_number || '-'}</span>
                             </a>
                             <span className="text-gray-400">•</span>
                             <span className="text-[11px] text-gray-600 bg-gray-200/70 px-1.5 py-0.2 rounded">
-                              {sub.job_status}
+                              {sub.occupation || sub.job_status}
                             </span>
                           </div>
                           <span className="text-[11px] text-gray-500 block mt-0.5">
-                            {sub.active_email}
+                            {sub.email || sub.active_email}
                           </span>
                         </td>
 
                         {/* Amount & Promo */}
                         <td className="py-4 px-3 align-middle">
                           <span className="font-extrabold text-emerald-950 block text-sm">
-                            Rp {sub.amount.toLocaleString('id-ID')}
+                            Rp {(sub.final_amount ?? sub.amount ?? 50000).toLocaleString('id-ID')}
                           </span>
                           {sub.promo_code ? (
                             <span className="inline-block mt-0.5 text-[10px] font-bold uppercase text-emerald-900 bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-300">
@@ -371,10 +371,10 @@ export const AdminApprovalsPage: React.FC = () => {
 
                         {/* Payment Proof Thumbnail */}
                         <td className="py-4 px-3 align-middle text-center">
-                          {sub.payment_proof_url ? (
+                          {(sub.proof_url || sub.payment_proof_url) ? (
                             <button
                               type="button"
-                              onClick={() => setSelectedProofUrl(sub.payment_proof_url)}
+                              onClick={() => setSelectedProofUrl(sub.proof_url || sub.payment_proof_url || null)}
                               className="relative group inline-block rounded-xl overflow-hidden border border-gray-300 shadow-sm hover:shadow-md transition cursor-pointer"
                             >
                               <img
