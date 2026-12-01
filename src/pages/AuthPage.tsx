@@ -221,9 +221,7 @@ export const AuthPage: React.FC = () => {
       }
 
       // Email Confirmation Link notification (No 6-digit OTP modal)
-      setRegSuccess(
-        'Pendaftaran berhasil! Silakan cek kotak masuk atau folder Spam email Anda dan klik tautan konfirmasi untuk mengaktifkan akun.'
-      );
+      setRegSuccess('Pendaftaran berhasil. Silahkan Login Ulang');
       setLoginEmail(regEmail.trim());
       setRegPassword('');
       setRegConfirmPassword('');
