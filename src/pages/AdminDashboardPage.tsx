@@ -116,6 +116,7 @@ export const AdminDashboardPage: React.FC = () => {
 
   const [stats, setStats] = useState<AdminFinanceStats>(DEFAULT_FINANCE_STATS);
   const [payments, setPayments] = useState<VipSubscription[]>([]);
+  const [pendingQueue, setPendingQueue] = useState<VipSubscription[]>([]);
   const [promoCodes, setPromoCodes] = useState<VipPromoCode[]>([]);
   const [systemSettings, setSystemSettings] = useState<SystemSettings>(DEFAULT_SETTINGS);
   const [batches, setBatches] = useState<BatchPoMenu[]>([]);
@@ -141,7 +142,8 @@ export const AdminDashboardPage: React.FC = () => {
     try {
       const [
         statsRes,
-        subsRes,
+        allPaymentsRes,
+        pendingRes,
         promoRes,
         settingsRes,
         batchesRes,
@@ -157,7 +159,12 @@ export const AdminDashboardPage: React.FC = () => {
         auditRes,
       ] = await Promise.all([
         supabase.rpc('admin_get_finance_stats'),
-        supabase.rpc('get_all_vip_subscriptions'),
+        supabase.from('vip_payments').select('*').order('created_at', { ascending: false }),
+        supabase
+          .from('vip_payments')
+          .select('*')
+          .eq('status', 'pending')
+          .order('created_at', { ascending: true }),
         supabase.from('promo_codes').select('*'),
         supabase.from('system_settings').select('*').limit(1),
         supabase.from('batch_po_menus').select('*'),
@@ -174,7 +181,8 @@ export const AdminDashboardPage: React.FC = () => {
       ]);
 
       if (statsRes.data) setStats(statsRes.data as AdminFinanceStats);
-      if (subsRes.data) setPayments(subsRes.data as VipSubscription[]);
+      if (allPaymentsRes.data) setPayments(allPaymentsRes.data as VipSubscription[]);
+      if (pendingRes.data) setPendingQueue(pendingRes.data as VipSubscription[]);
       if (promoRes.data && promoRes.data.length > 0) setPromoCodes(promoRes.data as VipPromoCode[]);
       if (settingsRes.data && settingsRes.data.length > 0) {
         setSystemSettings({ ...DEFAULT_SETTINGS, ...(settingsRes.data[0] as SystemSettings) });
@@ -211,9 +219,10 @@ export const AdminDashboardPage: React.FC = () => {
     navigate('/admin/login', { replace: true });
   };
 
-  const pendingPayments = payments.filter(
-    (p) => p.status === 'pending' || p.status === 'waiting_confirmation'
-  );
+  const pendingPayments =
+    pendingQueue.length > 0
+      ? pendingQueue
+      : payments.filter((p) => p.status === 'pending' || p.status === 'waiting_confirmation');
 
   const SidebarContent = (
     <div className="h-full flex flex-col justify-between py-5">
