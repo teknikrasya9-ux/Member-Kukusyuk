@@ -1,7 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShieldCheck, Lock, Mail, Eye, EyeOff, AlertCircle, ArrowLeft, ArrowRight } from 'lucide-react';
-import { supabase, ADMIN_EMAIL, isSupabaseConfigured } from '../lib/supabaseClient';
+import {
+  supabase,
+  ADMIN_EMAIL,
+  isSupabaseConfigured,
+  SUPABASE_PROJECT_URL,
+} from '../lib/supabaseClient';
 
 export const AdminLoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -291,10 +296,10 @@ export const AdminLoginPage: React.FC = () => {
           </p>
           <p className="text-[10px] font-mono text-neutral-400">
             Host:{' '}
-            {import.meta.env.VITE_SUPABASE_URL
+            {SUPABASE_PROJECT_URL
               ? (() => {
                   try {
-                    return new URL(import.meta.env.VITE_SUPABASE_URL).hostname;
+                    return new URL(SUPABASE_PROJECT_URL).hostname;
                   } catch {
                     return 'URL_INVALID';
                   }

@@ -1,9 +1,30 @@
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+const DEFAULT_PUBLIC_SUPABASE_URL = 'https://hdhtdpybeiqsigidbkkm.supabase.co';
+const DEFAULT_PUBLIC_SUPABASE_PUBLISHABLE_KEY =
+  'sb_publishable_UJKXLfpYGY8fO6cFuSDcXA_wa36NiXr';
 
-export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
+const env = import.meta.env as Record<string, string | undefined>;
+
+export const SUPABASE_PROJECT_URL = (
+  env.VITE_SUPABASE_URL ||
+  env.NEXT_PUBLIC_SUPABASE_URL ||
+  DEFAULT_PUBLIC_SUPABASE_URL
+).trim();
+
+const supabaseAnonKey = (
+  env.VITE_SUPABASE_ANON_KEY ||
+  env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+  env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+  env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+  DEFAULT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+).trim();
+
+export const isSupabaseConfigured = Boolean(
+  SUPABASE_PROJECT_URL &&
+    supabaseAnonKey &&
+    !SUPABASE_PROJECT_URL.includes('placeholder.supabase.co')
+);
 
 export const ADMIN_EMAIL = 'fanshans99@gmail.com';
 
@@ -45,7 +66,4 @@ if (!isSupabaseConfigured) {
   );
 }
 
-export const supabase = createClient(
-  supabaseUrl || 'https://placeholder.supabase.co',
-  supabaseAnonKey || 'placeholder-anon-key'
-);
+export const supabase = createClient(SUPABASE_PROJECT_URL, supabaseAnonKey);
