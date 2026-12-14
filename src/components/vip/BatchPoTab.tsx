@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   UserProfile,
   BatchPoMenu,
@@ -11,8 +11,9 @@ import { supabase } from '../../lib/supabaseClient';
 
 interface BatchPoTabProps {
   profile: UserProfile;
-  batchMenu: BatchPoMenu;
+  batchMenu: BatchPoMenu | null;
   onBatchQuotaUpdated: (newBookedQuota: number) => void;
+  onOrderCreated?: (order: BatchPoOrder, dropoffLocation: string) => void;
   carriedPromoCode?: string | null;
   onClearCarriedPromo?: () => void;
   onShowToast: (msg: string, type?: 'success' | 'info' | 'error') => void;
@@ -21,9 +22,9 @@ interface BatchPoTabProps {
 const DEFAULT_BATCH_ITEMS: BatchPoItem[] = [
   {
     id: 'item-ayam-herb',
-    batch_id: 'batch-43',
+    batch_id: 'batch-weekly',
     day_key: 'senin',
-    day_label: 'Senin (25 Nov)',
+    day_label: 'Senin',
     badge_top: 'Senin • Best Seller',
     badge_diet: '0% Minyak Goreng',
     title: 'Dada Ayam Herb Jahe Wangi',
@@ -42,14 +43,14 @@ const DEFAULT_BATCH_ITEMS: BatchPoItem[] = [
   },
   {
     id: 'item-salmon-ponzu',
-    batch_id: 'batch-43',
+    batch_id: 'batch-weekly',
     day_key: 'selasa',
-    day_label: 'Selasa (26 Nov)',
+    day_label: 'Selasa',
     badge_top: 'Selasa • Omega-3 Focus',
-    badge_diet: 'Brain Food Special',
+    badge_diet: 'High Omega-3',
     title: 'Salmon Ponzu Steamed Fillet',
     description:
-      'Fillet salmon Norwegia pilihan dengan siraman ponzu shoyu rendah sodium, jamur enoki kukus, dan edamame segar.',
+      'Fillet salmon pilihan dengan siraman ponzu shoyu rendah sodium, jamur enoki kukus, dan edamame segar.',
     image_url:
       'https://images.unsplash.com/photo-1467003909585-2f8a72700288?auto=format&fit=crop&w=800&q=80',
     calories: 420,
@@ -63,14 +64,14 @@ const DEFAULT_BATCH_ITEMS: BatchPoItem[] = [
   },
   {
     id: 'item-dori-lemon',
-    batch_id: 'batch-43',
+    batch_id: 'batch-weekly',
     day_key: 'rabu',
-    day_label: 'Rabu (27 Nov)',
+    day_label: 'Rabu',
     badge_top: 'Rabu • Rendah Kalori',
     badge_diet: 'Gluten Free',
     title: 'Dori Lemon Steam Segar',
     description:
-      'Daging ikan dori lembut dengan aroma perasan lemon california, saus kecap asin wijen, dan sayur pakcoy kukus.',
+      'Daging ikan dori lembut dengan aroma perasan lemon segar, saus kecap asin wijen, dan sayur pakcoy kukus.',
     image_url:
       'https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?auto=format&fit=crop&w=800&q=80',
     calories: 310,
@@ -84,9 +85,9 @@ const DEFAULT_BATCH_ITEMS: BatchPoItem[] = [
   },
   {
     id: 'item-tahu-tempe',
-    batch_id: 'batch-43',
+    batch_id: 'batch-weekly',
     day_key: 'kamis',
-    day_label: 'Kamis (28 Nov)',
+    day_label: 'Kamis',
     badge_top: 'Kamis • Plant Protein',
     badge_diet: 'Hemat & Ringan',
     title: 'Tahu Tempe Jamur & Telur Rebus',
@@ -105,14 +106,14 @@ const DEFAULT_BATCH_ITEMS: BatchPoItem[] = [
   },
   {
     id: 'item-sapi-rendang',
-    batch_id: 'batch-43',
+    batch_id: 'batch-weekly',
     day_key: 'jumat',
-    day_label: 'Jumat (29 Nov)',
+    day_label: 'Jumat',
     badge_top: 'Jumat • High Protein',
     badge_diet: 'Tanpa Santan Minyak',
     title: 'Sapi Rendang Steam Sehat',
     description:
-      'Daging sapi tanpa lemak diungkep dan dikukus perlahan dengan rempah rendang asli tanpa minyak & santan kental, ditemani kacang merah.',
+      'Daging sapi tanpa lemak diungkep dan dikukus perlahan dengan rempah rendang asli tanpa minyak & santan kental.',
     image_url:
       'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=800&q=80',
     calories: 435,
@@ -126,129 +127,81 @@ const DEFAULT_BATCH_ITEMS: BatchPoItem[] = [
   },
 ];
 
-const DEFAULT_ORDERS: BatchPoOrder[] = [
-  {
-    id: 'ord-def-1',
-    user_id: 'default',
-    batch_id: 'batch-42',
-    order_code: '#B42-2024',
-    period_label: '18 - 22 Nov 2024',
-    menu_summary: '3x Ayam Herb, 2x Salmon Ponzu',
-    subtitle_label: 'Paket 5 Hari Kerja Kampus',
-    total_boxes: 5,
-    subtotal: 148000,
-    discount_amount: 10000,
-    total_paid: 138000,
-    promo_code: 'VIPHEMAT10',
-    dropoff_location: 'Lobi FISIP UNAIR B',
-    dropoff_status: 'Terkirim - Lobi FISIP',
-    items: [
-      { id: 'r1-1', day: 'Senin', name: 'Dada Ayam Herb Jahe Wangi', price: 28000, qty: 3 },
-      { id: 'r1-2', day: 'Selasa', name: 'Salmon Ponzu Steamed Fillet', price: 32000, qty: 2 },
-    ],
-    created_at: new Date(Date.now() - 4 * 86400000).toISOString(),
-  },
-  {
-    id: 'ord-def-2',
-    user_id: 'default',
-    batch_id: 'batch-41',
-    order_code: '#B41-2024',
-    period_label: '11 - 15 Nov 2024',
-    menu_summary: '2x Sapi Rendang, 2x Dori Lemon',
-    subtitle_label: 'Custom Box Lobi FEB',
-    total_boxes: 4,
-    subtotal: 116000,
-    discount_amount: 25000,
-    total_paid: 91000,
-    promo_code: 'KOSBARENG25',
-    dropoff_location: 'Lobi FEB UNAIR B',
-    dropoff_status: 'Selesai Dinikmati',
-    items: [
-      { id: 'r2-1', day: 'Jumat', name: 'Sapi Rendang Steam Sehat', price: 30000, qty: 2 },
-      { id: 'r2-2', day: 'Rabu', name: 'Dori Lemon Steam Segar', price: 28000, qty: 2 },
-    ],
-    created_at: new Date(Date.now() - 11 * 86400000).toISOString(),
-  },
-  {
-    id: 'ord-def-3',
-    user_id: 'default',
-    batch_id: 'batch-40',
-    order_code: '#B40-2024',
-    period_label: '04 - 08 Nov 2024',
-    menu_summary: '5x Salmon Ponzu Steamed',
-    subtitle_label: 'Pekan UTS Brain Food',
-    total_boxes: 5,
-    subtotal: 160000,
-    discount_amount: 10000,
-    total_paid: 150000,
-    promo_code: 'VIPHEMAT10',
-    dropoff_location: 'Lobi FISIP UNAIR B',
-    dropoff_status: 'Selesai Dinikmati',
-    items: [
-      { id: 'r3-1', day: 'Selasa', name: 'Salmon Ponzu Steamed Fillet', price: 32000, qty: 5 },
-    ],
-    created_at: new Date(Date.now() - 18 * 86400000).toISOString(),
-  },
+const DROPOFF_LOBBY_OPTIONS = [
+  'Lobi FISIP, UNAIR Kampus B',
+  'Lobi FEB, UNAIR Kampus B',
+  'Lobi FIB, UNAIR Kampus B',
+  'Gedung Pusat / Lobi ITS Sukolilo',
+  'Lobi FEB, UPN Veteran Jatim',
+  'Lobi Rektorat, UNESA Surabaya',
 ];
 
-const PROMO_RULES: Record<
-  string,
-  { type: 'flat' | 'percent' | 'item'; amount: number; minSpend: number; minQty?: number; maxDisc?: number }
-> = {
-  VIPHEMAT10: { type: 'flat', amount: 10000, minSpend: 35000 },
-  KOSBARENG25: { type: 'flat', amount: 25000, minSpend: 65000, minQty: 3 },
-  CLEANBULANAN: { type: 'percent', amount: 20, minSpend: 120000, maxDisc: 45000 },
-  MIDTERMFUEL: { type: 'percent', amount: 30, minSpend: 30000, maxDisc: 12000 },
-  FITSNACKFREE: { type: 'item', amount: 0, minSpend: 28000 },
+type PromoRule = {
+  type: 'flat' | 'percent' | 'item';
+  amount: number;
+  minSpend: number;
+  minQty?: number;
+  maxDisc?: number;
+};
+
+const safeRp = (val: unknown): string => {
+  const num = Number(val ?? 0);
+  return (Number.isFinite(num) ? num : 0).toLocaleString('id-ID');
+};
+
+const parseOrderItems = (raw: unknown): BatchCartItem[] => {
+  if (Array.isArray(raw)) return raw as BatchCartItem[];
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as BatchCartItem[]) : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
 };
 
 export const BatchPoTab: React.FC<BatchPoTabProps> = ({
   profile,
   batchMenu,
   onBatchQuotaUpdated,
+  onOrderCreated,
   carriedPromoCode,
   onClearCarriedPromo,
   onShowToast,
 }) => {
   const [items, setItems] = useState<BatchPoItem[]>(DEFAULT_BATCH_ITEMS);
-  const [orders, setOrders] = useState<BatchPoOrder[]>(DEFAULT_ORDERS);
-  const [selectedDay, setSelectedDay] = useState<'all' | 'senin' | 'selasa' | 'rabu' | 'kamis' | 'jumat'>('all');
+  const [orders, setOrders] = useState<BatchPoOrder[]>([]);
+  const [selectedDay, setSelectedDay] = useState<
+    'all' | 'senin' | 'selasa' | 'rabu' | 'kamis' | 'jumat'
+  >('all');
   const [itemQtys, setItemQtys] = useState<Record<string, number>>({});
 
-  // Cart State
-  const [cart, setCart] = useState<BatchCartItem[]>([
-    {
-      id: 'init-c1',
-      item_id: 'item-ayam-herb',
-      day: 'Senin',
-      name: 'Dada Ayam Herb Jahe Wangi',
-      price: 28000,
-      qty: 1,
-      boxes_per_unit: 1,
-    },
-    {
-      id: 'init-c2',
-      item_id: 'item-salmon-ponzu',
-      day: 'Selasa',
-      name: 'Salmon Ponzu Steamed Fillet',
-      price: 32000,
-      qty: 1,
-      boxes_per_unit: 1,
-    },
-  ]);
+  // Cart State (starts empty — no fake prefilled items)
+  const [cart, setCart] = useState<BatchCartItem[]>([]);
+  const [selectedDropoff, setSelectedDropoff] = useState<string>(
+    profile.faculty_lobby || DROPOFF_LOBBY_OPTIONS[0]
+  );
 
-  // Promo in Cart
+  // Promo in Cart (100% loaded from active Admin promo_codes)
   const [promoInput, setPromoInput] = useState<string>(carriedPromoCode || '');
   const [appliedPromo, setAppliedPromo] = useState<string | null>(carriedPromoCode || null);
-  const [promoRulesMap, setPromoRulesMap] = useState(PROMO_RULES);
+  const [promoRulesMap, setPromoRulesMap] = useState<Record<string, PromoRule>>({});
 
   // Live Countdown State
-  const [countdownText, setCountdownText] = useState('Sisa 14 Jam 22 Menit');
+  const [countdownText, setCountdownText] = useState('Akses Prioritas VIP Aktif');
   const [isCheckingOut, setIsCheckingOut] = useState(false);
 
   // Invoice Modal
   const [invoiceOrder, setInvoiceOrder] = useState<BatchPoOrder | null>(null);
   const [ordersOpen, setOrdersOpen] = useState<boolean>(true);
+
+  useEffect(() => {
+    if (profile.faculty_lobby) {
+      setSelectedDropoff(profile.faculty_lobby);
+    }
+  }, [profile.faculty_lobby]);
 
   useEffect(() => {
     if (carriedPromoCode) {
@@ -257,27 +210,36 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
     }
   }, [carriedPromoCode]);
 
-  // Countdown Timer to batch.closes_at
+  // Null-safe Countdown Timer to batchMenu?.closes_at
   useEffect(() => {
     const updateCountdown = () => {
-      const targetDate = new Date(batchMenu.closes_at);
-      if (isNaN(targetDate.getTime())) {
-        setCountdownText('Sisa 14 Jam 22 Menit');
+      const closesRaw = batchMenu?.closes_at;
+      if (!closesRaw) {
+        setCountdownText('Akses Prioritas VIP Terbuka');
         return;
       }
-      const diff = Math.max(0, targetDate.getTime() - Date.now());
+      const targetDate = new Date(closesRaw);
+      if (isNaN(targetDate.getTime())) {
+        setCountdownText(String(closesRaw));
+        return;
+      }
+      const diff = targetDate.getTime() - Date.now();
+      if (diff <= 0) {
+        setCountdownText('Periode Batch Aktif');
+        return;
+      }
       const hours = Math.floor(diff / (1000 * 60 * 60));
       const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
       setCountdownText(`Sisa ${hours} Jam ${String(mins).padStart(2, '0')} Menit`);
     };
 
     updateCountdown();
-    const timer = setInterval(updateCountdown, 30000);
-    return () => clearInterval(timer);
-  }, [batchMenu.closes_at]);
+    const timer = window.setInterval(updateCountdown, 30000);
+    return () => window.clearInterval(timer);
+  }, [batchMenu?.closes_at]);
 
-  // Load items, orders, and promo rules from Supabase
-  const loadBatchData = async () => {
+  // Load items, user's real orders, and Admin promo rules from Supabase
+  const loadBatchData = useCallback(async () => {
     try {
       const { data: settingsRows } = await supabase.from('system_settings').select('*').limit(1);
       if (settingsRows && settingsRows.length > 0) {
@@ -286,6 +248,7 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
     } catch {
       // default open
     }
+
     try {
       const { data: itemData } = await supabase
         .from('batch_po_items')
@@ -295,7 +258,7 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
         setItems(itemData as BatchPoItem[]);
       }
     } catch {
-      // keep defaults
+      // keep default catalog items
     }
 
     if (profile.id) {
@@ -305,11 +268,9 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
           .select('*')
           .eq('user_id', profile.id)
           .order('created_at', { ascending: false });
-        if (orderData && orderData.length > 0) {
-          setOrders(orderData as BatchPoOrder[]);
-        }
+        setOrders(((orderData || []) as BatchPoOrder[]));
       } catch {
-        // keep defaults
+        setOrders([]);
       }
     }
 
@@ -317,37 +278,56 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
       const { data: promos } = await supabase
         .from('promo_codes')
         .select('*')
-        .eq('is_vip_only', true)
         .eq('is_active', true);
-      if (promos && promos.length > 0) {
-        const nextMap = { ...PROMO_RULES };
-        (promos as VipPromoCode[]).forEach((p) => {
-          nextMap[p.code.toUpperCase()] = {
+      const nextMap: Record<string, PromoRule> = {};
+      ((promos || []) as VipPromoCode[]).forEach((p) => {
+        if (p.code && p.category !== 'membership') {
+          nextMap[String(p.code).toUpperCase()] = {
             type: p.discount_type || 'flat',
-            amount: p.discount_amount || 0,
-            minSpend: p.min_spend || 0,
-            minQty: p.min_qty || 1,
-            maxDisc: p.max_discount || undefined,
+            amount: Number(p.discount_amount || 0),
+            minSpend: Number(p.min_spend || 0),
+            minQty: Number(p.min_qty || 1),
+            maxDisc: p.max_discount ? Number(p.max_discount) : undefined,
           };
-        });
-        setPromoRulesMap(nextMap);
-      }
+        }
+      });
+      setPromoRulesMap(nextMap);
     } catch {
-      // ignore
+      setPromoRulesMap({});
     }
-  };
+  }, [profile.id]);
 
   useEffect(() => {
     loadBatchData();
-  }, [profile.id]);
+  }, [loadBatchData]);
 
-  // KPI Metrics
-  const remainingQuota = Math.max(0, batchMenu.total_quota - batchMenu.booked_quota);
-  const bookedPct = Math.min(100, Math.round((batchMenu.booked_quota / Math.max(1, batchMenu.total_quota)) * 100));
+  // Null-safe KPI Metrics
+  const totalQuota = Number(batchMenu?.total_quota ?? 50);
+  const bookedQuota = Number(batchMenu?.booked_quota ?? 0);
+  const remainingQuota = Math.max(0, totalQuota - bookedQuota);
+  const bookedPct = Math.min(100, Math.round((bookedQuota / Math.max(1, totalQuota)) * 100));
+
+  const safeBatchCode = batchMenu?.batch_code || batchMenu?.batch_label || 'Batch Mingguan';
+  const safePeriodLabel = String(batchMenu?.period_label || 'Minggu Berjalan').replace(
+    'Periode: ',
+    ''
+  );
+  const safeDropoffDateLabel = batchMenu?.dropoff_date_label || 'Senin - Jumat (11.45 WIB)';
+  const safeBundlePrice = Number(batchMenu?.bundle_price ?? 130000);
+  const safeBundleSavings = Number(batchMenu?.bundle_savings ?? 45000);
+  const safeBundleTitle =
+    batchMenu?.bundle_title || 'Paket Langganan 5 Hari Kerja (Senin - Jumat)';
+  const safeBundleBonus = batchMenu?.bundle_bonus || 'Bebas Ongkir Lobi Kampus';
 
   // Cart Calculations
-  const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
-  const totalBoxes = cart.reduce((sum, item) => sum + item.qty * (item.boxes_per_unit || 1), 0);
+  const subtotal = cart.reduce(
+    (sum, item) => sum + Number(item.price || 0) * Number(item.qty || 0),
+    0
+  );
+  const totalBoxes = cart.reduce(
+    (sum, item) => sum + Number(item.qty || 0) * Number(item.boxes_per_unit || 1),
+    0
+  );
 
   let promoDiscount = 0;
   if (appliedPromo) {
@@ -374,6 +354,9 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
 
   const handleAddItemToCart = (item: BatchPoItem) => {
     const qty = getItemQty(item.id);
+    const dayText = String(item.day_label || item.day_key || 'Menu').split(' ')[0];
+    const priceNum = Number(item.vip_price ?? 28000);
+
     setCart((prev) => {
       const existing = prev.find((c) => c.item_id === item.id && !c.is_bundle);
       if (existing) {
@@ -384,9 +367,9 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
         {
           id: 'c-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
           item_id: item.id,
-          day: item.day_label.split(' ')[0],
-          name: item.title,
-          price: item.vip_price,
+          day: dayText,
+          name: item.title || 'Menu Kukus VIP',
+          price: priceNum,
           qty,
           boxes_per_unit: 1,
         },
@@ -396,14 +379,12 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
   };
 
   const handleAddBundle = () => {
-    const bundlePrice = batchMenu.bundle_price || 130000;
-    const bundleTitle = batchMenu.bundle_title || 'Bundling 5 Hari Kerja (Sen-Jum)';
     setCart((prev) => [
       {
         id: 'bundle-' + Date.now(),
         day: 'Bundle 5 Hari',
-        name: bundleTitle,
-        price: bundlePrice,
+        name: safeBundleTitle,
+        price: safeBundlePrice,
         qty: 1,
         boxes_per_unit: 5,
         is_bundle: true,
@@ -421,14 +402,15 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
     const clean = promoInput.trim().toUpperCase();
     if (!clean) {
       setAppliedPromo(null);
-      if (onClearCarriedPromo) onClearCarriedPromo();
+      onClearCarriedPromo?.();
       return;
     }
     if (promoRulesMap[clean]) {
       setAppliedPromo(clean);
       onShowToast(`Kupon ${clean} diterapkan ke keranjang!`, 'success');
     } else {
-      onShowToast(`Kode kupon "${clean}" tidak ditemukan atau tidak berlaku untuk Batch PO.`, 'error');
+      setAppliedPromo(null);
+      onShowToast(`Kode kupon "${clean}" tidak tersedia atau belum diaktifkan Admin.`, 'error');
     }
   };
 
@@ -437,35 +419,112 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
       onShowToast('Keranjang Batch masih kosong. Pilih menu terlebih dahulu.', 'error');
       return;
     }
+    const dropoffTarget = selectedDropoff.trim() || DROPOFF_LOBBY_OPTIONS[0];
     setIsCheckingOut(true);
 
     const summaryText = cart.map((c) => `${c.qty}x ${c.name}`).join(', ');
+    const targetBatchId = batchMenu?.id || 'batch-weekly';
+    const generatedOrderCode = `#PO-${Math.floor(10000 + Math.random() * 90000)}`;
+
     try {
-      const { data, error } = await supabase.rpc('checkout_batch_po_cart', {
-        p_batch_id: batchMenu.id,
-        p_period_label: batchMenu.period_label.replace('Periode: ', ''),
+      let createdOrder: BatchPoOrder | null = null;
+
+      // 1. Try RPC checkout_batch_po_cart first
+      const rpcRes = await supabase.rpc('checkout_batch_po_cart', {
+        p_batch_id: targetBatchId,
+        p_period_label: safePeriodLabel,
         p_menu_summary: summaryText,
-        p_subtitle_label: `Drop-off ${profile.campus_name || 'Lobi Kampus'}`,
+        p_subtitle_label: `Drop-off ${dropoffTarget}`,
         p_total_boxes: totalBoxes,
         p_subtotal: subtotal,
         p_discount_amount: promoDiscount,
         p_total_paid: totalFinal,
         p_promo_code: appliedPromo,
-        p_dropoff_location: batchMenu.dropoff_location_label || profile.faculty_lobby || 'Lobi FISIP & FEB UNAIR B',
+        p_dropoff_location: dropoffTarget,
         p_items: cart,
       });
 
-      if (error) throw error;
+      if (!rpcRes.error) {
+        const orderCode = rpcRes.data?.order_code || generatedOrderCode;
+        createdOrder = {
+          id: rpcRes.data?.id || 'ord-' + Date.now(),
+          user_id: profile.id,
+          batch_id: targetBatchId,
+          order_code: orderCode,
+          period_label: safePeriodLabel,
+          menu_summary: summaryText,
+          subtitle_label: `Drop-off ${dropoffTarget}`,
+          total_boxes: totalBoxes,
+          subtotal,
+          discount_amount: promoDiscount,
+          total_paid: totalFinal,
+          promo_code: appliedPromo,
+          dropoff_location: dropoffTarget,
+          dropoff_status: 'Terkonfirmasi',
+          items: cart,
+          created_at: new Date().toISOString(),
+        };
+      } else {
+        // 2. Fallback: insert directly into batch_po_orders
+        const insertPayload = {
+          user_id: profile.id,
+          batch_id: targetBatchId,
+          order_code: generatedOrderCode,
+          period_label: safePeriodLabel,
+          menu_summary: summaryText,
+          subtitle_label: `Drop-off ${dropoffTarget}`,
+          total_boxes: totalBoxes,
+          subtotal,
+          discount_amount: promoDiscount,
+          total_paid: totalFinal,
+          promo_code: appliedPromo,
+          dropoff_location: dropoffTarget,
+          dropoff_status: 'Terkonfirmasi',
+          items: cart,
+        };
 
-      const orderCode = data?.order_code || `#B43-${Math.floor(1000 + Math.random() * 9000)}`;
-      onBatchQuotaUpdated(Math.min(batchMenu.total_quota, batchMenu.booked_quota + totalBoxes));
+        const { data: insertedRow, error: insertErr } = await supabase
+          .from('batch_po_orders')
+          .insert([insertPayload])
+          .select('*')
+          .maybeSingle();
+
+        if (insertErr) throw insertErr;
+        createdOrder = (insertedRow as BatchPoOrder) || {
+          ...insertPayload,
+          id: 'ord-' + Date.now(),
+          created_at: new Date().toISOString(),
+        };
+      }
+
+      // 3. Automatically save user's drop-off location into public.profiles (was NULL before ordering)
+      if (profile.id) {
+        try {
+          await supabase
+            .from('profiles')
+            .update({ faculty_lobby: dropoffTarget })
+            .eq('id', profile.id);
+        } catch {
+          // non-blocking
+        }
+      }
+
+      onBatchQuotaUpdated(Math.min(totalQuota, bookedQuota + totalBoxes));
       setCart([]);
       setAppliedPromo(null);
       setPromoInput('');
-      if (onClearCarriedPromo) onClearCarriedPromo();
+      onClearCarriedPromo?.();
+
+      if (createdOrder) {
+        setOrders((prev) => [createdOrder!, ...prev]);
+        onOrderCreated?.(createdOrder, dropoffTarget);
+      }
 
       await loadBatchData();
-      onShowToast(`Slot Batch PO berhasil dikunci! Nomor Order: ${orderCode}`, 'success');
+      onShowToast(
+        `Pesanan berhasil dikunci (${createdOrder?.order_code || generatedOrderCode})! Drop-off diset ke ${dropoffTarget}.`,
+        'success'
+      );
     } catch (err: any) {
       onShowToast(err?.message || 'Gagal mengunci slot Batch PO.', 'error');
     } finally {
@@ -474,16 +533,20 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
   };
 
   const handleReorder = (order: BatchPoOrder) => {
-    if (!order.items || order.items.length === 0) {
+    const parsedItems = parseOrderItems(order.items);
+    if (parsedItems.length === 0) {
       onShowToast('Detail item pesanan tidak tersedia untuk re-order.', 'info');
       return;
     }
-    const cloned = order.items.map((it, idx) => ({
+    const cloned = parsedItems.map((it, idx) => ({
       ...it,
       id: 're-' + Date.now() + '-' + idx,
     }));
     setCart(cloned);
-    if (order.promo_code) {
+    if (order.dropoff_location) {
+      setSelectedDropoff(order.dropoff_location);
+    }
+    if (order.promo_code && promoRulesMap[order.promo_code.toUpperCase()]) {
       setPromoInput(order.promo_code);
       setAppliedPromo(order.promo_code);
     }
@@ -491,23 +554,25 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
     onShowToast(`Pesanan ${order.order_code} dimasukkan kembali ke Keranjang Batch!`, 'success');
   };
 
-  const filteredItems = selectedDay === 'all' ? items : items.filter((it) => it.day_key === selectedDay);
+  const filteredItems =
+    selectedDay === 'all'
+      ? items
+      : items.filter((it) => String(it.day_key || '').toLowerCase() === selectedDay);
 
-  const timelineStep = batchMenu.timeline_step || 2;
+  const timelineStep = Number(batchMenu?.timeline_step || 2);
   const timelineSteps = [
-    { num: 1, title: '1. Akses VIP Terbuka', desc: 'Jumat, 09.00 WIB (Prioritas 24 jam)' },
-    { num: 2, title: '2. Kunci Menu & Slot', desc: 'Sabtu, 21.00 WIB (Tenggat Pemesanan)' },
-    { num: 3, title: '3. Dapur Masak Fresh', desc: 'Senin Pagi 06.00 WIB (Kukus Harian)' },
-    { num: 4, title: '4. Drop-off Lobi Kampus', desc: '11.45 - 12.00 WIB di Lobi Fakultas' },
+    { num: 1, title: '1. Akses VIP Terbuka', desc: 'Prioritas 24 jam khusus member VIP' },
+    { num: 2, title: '2. Kunci Menu & Lokasi Antar', desc: 'Pilih menu harian & lobi drop-off' },
+    { num: 3, title: '3. Dapur Masak Fresh', desc: 'Pagi 09.30 WIB (Kukus Harian Higienis)' },
+    { num: 4, title: '4. Drop-off Lobi Kampus', desc: '11.45 - 12.00 WIB sesuai lokasi pesanan' },
   ];
 
   return (
     <div id="tab-batch-po" className="flex flex-col w-full gap-6 font-sans text-on-surface">
       {/* TOP BANNER & ACTION HEADER */}
       <section className="w-full bg-surface-container-lowest rounded-xl p-5 md:p-6 shadow-[4px_4px_0_0_#18181b] border-2 border-[#18181b] relative overflow-hidden">
-        <div className="absolute -right-12 -top-12 w-48 h-48 rounded-full bg-secondary-fixed/30 blur-2xl pointer-events-none"></div>
+        <div className="absolute -right-12 -top-12 w-48 h-48 rounded-full bg-secondary-fixed/30 blur-2xl pointer-events-none" />
         <div className="flex flex-col gap-4 relative z-10">
-          {/* Status Pills */}
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-container text-on-primary text-[11px] font-bold shadow-[2px_2px_0_0_#18181b]">
               <span className="material-symbols-outlined text-[14px]">stars</span>
@@ -515,27 +580,26 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
             </span>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container text-[11px] font-bold shadow-[2px_2px_0_0_#18181b]">
               <span className="material-symbols-outlined text-[14px]">event_available</span>
-              Batch PO Terbuka: {batchMenu.batch_code || 'Batch #43'} ({batchMenu.period_label.replace('Periode: ', '')})
+              {safeBatchCode} ({safePeriodLabel})
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-high text-error text-[11px] font-bold shadow-[2px_2px_0_0_#18181b] animate-pulse">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-high text-error text-[11px] font-bold shadow-[2px_2px_0_0_#18181b]">
               <span className="material-symbols-outlined text-[14px]">alarm</span>
-              Priority Window: {countdownText}
+              {countdownText}
             </span>
           </div>
 
-          {/* Title & Headline */}
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
             <div className="flex flex-col max-w-3xl gap-1">
               <div className="flex items-center gap-2">
                 <h1 className="font-display text-2xl sm:text-3xl font-bold text-on-surface tracking-tight">
-                  Batch PO Khusus Mingguan
+                  Batch PO Khusus Minggu Ini
                 </h1>
                 <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed text-[11px] font-bold">
                   Prioritas Mahasiswa VIP
                 </span>
               </div>
               <p className="text-sm sm:text-base text-on-surface-variant leading-relaxed">
-                Akses 24 jam lebih awal sebelum dibuka untuk umum. Amankan kuota menu protein kukus favoritmu tanpa khawatir kehabisan saat jam istirahat kuliah di {profile.campus_name || 'kampus'}.
+                Akses pemesanan lebih awal khusus member VIP. Pilih menu protein kukus favoritmu dan tentukan lokasi lobi kampus saat checkout.
               </p>
             </div>
             <div className="flex items-center gap-2.5 flex-shrink-0">
@@ -545,15 +609,7 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
                 className="px-4 py-2.5 rounded-lg bg-primary-container text-on-primary text-xs font-bold shadow-[3px_3px_0_0_#18181b] hover:-translate-x-0.5 hover:-translate-y-0.5 transition-all flex items-center gap-2 cursor-pointer"
               >
                 <span className="material-symbols-outlined text-[18px]">lock_clock</span>
-                Kunci Kuota Sekarang
-              </button>
-              <button
-                type="button"
-                onClick={() => document.getElementById('batch-timeline-widget')?.scrollIntoView({ behavior: 'smooth' })}
-                className="px-4 py-2.5 rounded-lg bg-surface-container-low text-on-surface text-xs font-bold shadow-[3px_3px_0_0_#18181b] hover:-translate-x-0.5 hover:-translate-y-0.5 transition-all flex items-center gap-2 cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-[18px]">calendar_month</span>
-                Jadwal Siklus Batch
+                Pilih Menu Sekarang
               </button>
             </div>
           </div>
@@ -562,16 +618,15 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
 
       {/* TOP METRIC KPI CARDS */}
       <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {/* Card 1 */}
         <div className="bg-surface-container-lowest rounded-xl p-4 shadow-[4px_4px_0_0_#18181b] border-2 border-[#18181b] flex flex-col justify-between gap-2">
           <div className="flex items-start justify-between">
             <div className="flex flex-col">
               <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">
-                Sisa Kuota VIP {batchMenu.batch_code || 'Batch #43'}
+                Sisa Kuota VIP ({safeBatchCode})
               </span>
               <div className="font-display text-2xl sm:text-3xl text-primary font-bold mt-1">
                 {remainingQuota}{' '}
-                <span className="text-on-surface-variant text-base font-normal">/ {batchMenu.total_quota} Porsi</span>
+                <span className="text-on-surface-variant text-base font-normal">/ {totalQuota} Porsi</span>
               </div>
             </div>
             <div className="w-10 h-10 rounded-lg bg-primary-fixed flex items-center justify-center text-on-primary-fixed shadow-[2px_2px_0_0_#18181b]">
@@ -583,16 +638,15 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
               <div
                 className="bg-primary-container h-full rounded-full transition-all duration-500"
                 style={{ width: `${bookedPct}%` }}
-              ></div>
+              />
             </div>
             <div className="flex justify-between items-center text-[11px] text-on-surface-variant font-semibold">
               <span className="text-secondary font-bold">{bookedPct}% Terpesan</span>
-              <span>Khusus Drop-off {profile.campus_name || 'Surabaya'}</span>
+              <span>Area Kampus Surabaya</span>
             </div>
           </div>
         </div>
 
-        {/* Card 2 */}
         <div className="bg-surface-container-lowest rounded-xl p-4 shadow-[4px_4px_0_0_#18181b] border-2 border-[#18181b] flex flex-col justify-between gap-2">
           <div className="flex items-start justify-between">
             <div className="flex flex-col">
@@ -600,7 +654,7 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
                 Harga Khusus VIP Member
               </span>
               <div className="font-display text-2xl sm:text-3xl text-on-surface font-bold mt-1">
-                Rp 28.000 <span className="text-xs text-on-surface-variant font-normal">/ boks</span>
+                Mulai Rp 24.000 <span className="text-xs text-on-surface-variant font-normal">/ boks</span>
               </div>
             </div>
             <div className="w-10 h-10 rounded-lg bg-secondary-container flex items-center justify-center text-on-secondary-container shadow-[2px_2px_0_0_#18181b]">
@@ -608,23 +662,21 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
             </div>
           </div>
           <div className="flex items-center gap-2 bg-surface-container-low px-3 py-1.5 rounded-lg text-on-surface text-[11px]">
-            <span className="line-through text-outline">Rp 35.000</span>
-            <span className="text-primary font-bold">Hemat Rp 7.000 / boks</span>
+            <span className="text-primary font-bold">Diskon Member VIP + Gratis Ongkir Lobi</span>
             <span className="ml-auto px-1.5 py-0.5 rounded bg-primary-fixed text-on-primary-fixed font-bold">
               20% OFF
             </span>
           </div>
         </div>
 
-        {/* Card 3 */}
         <div className="bg-surface-container-lowest rounded-xl p-4 shadow-[4px_4px_0_0_#18181b] border-2 border-[#18181b] flex flex-col justify-between gap-2">
           <div className="flex items-start justify-between">
             <div className="flex flex-col">
               <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">
-                Jadwal Drop-off Terdekat
+                Jadwal Pengantaran
               </span>
               <div className="font-display text-xl font-bold text-on-surface mt-1">
-                {batchMenu.dropoff_date_label || 'Senin, 25 Nov'}
+                {safeDropoffDateLabel}
               </div>
             </div>
             <div className="w-10 h-10 rounded-lg bg-surface-container-high flex items-center justify-center text-on-surface shadow-[2px_2px_0_0_#18181b]">
@@ -634,7 +686,7 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
           <div className="flex items-center gap-2 text-on-surface-variant bg-surface-container-low px-3 py-1.5 rounded-lg">
             <span className="material-symbols-outlined text-[18px] text-primary">pin_drop</span>
             <span className="text-[11px] font-bold text-on-surface truncate">
-              {batchMenu.dropoff_location_label || '11.45 WIB • Lobi FISIP & FEB UNAIR B'}
+              {profile.faculty_lobby || 'Pilih titik lobi pada Keranjang Batch'}
             </span>
           </div>
         </div>
@@ -656,14 +708,14 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
                     Super Saver
                   </span>
                   <span className="text-[11px] font-semibold text-on-primary-container">
-                    {batchMenu.bundle_bonus || 'Gratis Cold Brew Tea'}
+                    {safeBundleBonus}
                   </span>
                 </div>
                 <h2 className="font-display text-lg font-bold leading-tight mt-0.5">
-                  {batchMenu.bundle_title || 'Paket Langganan 5 Hari Kerja (Senin - Jumat)'}
+                  {safeBundleTitle}
                 </h2>
                 <p className="text-xs text-on-primary-container mt-0.5">
-                  Hemat Rp {(batchMenu.bundle_savings || 45000).toLocaleString('id-ID')} + Jaminan loker pendingin pick-up otomatis selama seminggu penuh.
+                  Hemat Rp {safeRp(safeBundleSavings)} untuk pengantaran makan siang 5 hari penuh di lobi kampus.
                 </p>
               </div>
             </div>
@@ -673,7 +725,7 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
               className="w-full sm:w-auto px-4 py-3 rounded-lg bg-surface-container-lowest text-primary text-xs font-bold shadow-[3px_3px_0_0_#18181b] hover:bg-surface-container-low transition-all whitespace-nowrap flex items-center justify-center gap-2 cursor-pointer"
             >
               <span className="material-symbols-outlined text-[20px]">add_shopping_cart</span>
-              Ambil Bundle (Rp {((batchMenu.bundle_price || 130000) / 1000).toFixed(0)}K)
+              Ambil Bundle (Rp {Math.round(safeBundlePrice / 1000)}K)
             </button>
           </div>
 
@@ -712,60 +764,79 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
           <div className="flex flex-col gap-4" id="mealsList">
             {filteredItems.map((item) => {
               const qty = getItemQty(item.id);
+              const vipPriceNum = Number(item.vip_price ?? 28000);
+              const normalPriceNum = Number(item.normal_price ?? vipPriceNum);
+
               return (
                 <div
                   key={item.id}
                   className="bg-surface-container-lowest rounded-xl p-4 shadow-[4px_4px_0_0_#18181b] border-2 border-[#18181b] flex flex-col md:flex-row gap-4 items-center"
                 >
-                  <div className="w-full md:w-48 h-44 rounded-xl overflow-hidden relative flex-shrink-0 shadow-[2px_2px_0_0_#18181b]">
-                    <img src={item.image_url} alt={item.title} className="w-full h-full object-cover" />
-                    <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-[10px] font-bold shadow-[1px_1px_0_0_#18181b]">
-                      {item.badge_top}
-                    </span>
+                  <div className="w-full md:w-48 h-44 rounded-xl overflow-hidden relative flex-shrink-0 shadow-[2px_2px_0_0_#18181b] bg-stone-200">
+                    <img
+                      src={
+                        item.image_url ||
+                        'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80'
+                      }
+                      alt={item.title || 'Menu Kukus'}
+                      className="w-full h-full object-cover"
+                    />
+                    {item.badge_top && (
+                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-[10px] font-bold shadow-[1px_1px_0_0_#18181b]">
+                        {item.badge_top}
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex flex-col justify-between flex-1 w-full gap-3">
                     <div className="flex flex-col gap-1">
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className="font-display text-lg font-bold text-on-surface">{item.title}</h3>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed whitespace-nowrap">
-                          {item.badge_diet}
-                        </span>
+                        <h3 className="font-display text-lg font-bold text-on-surface">
+                          {item.title || 'Menu Kukus Sehat'}
+                        </h3>
+                        {item.badge_diet && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed whitespace-nowrap">
+                            {item.badge_diet}
+                          </span>
+                        )}
                       </div>
-                      <p className="text-xs sm:text-sm text-on-surface-variant">{item.description}</p>
+                      <p className="text-xs sm:text-sm text-on-surface-variant">{item.description || ''}</p>
                     </div>
 
-                    {/* Nutritional Macros Bar */}
                     <div className="grid grid-cols-4 gap-2 bg-surface-container-low p-2 rounded-lg text-center">
                       <div>
                         <div className="text-[10px] text-on-surface-variant font-bold">Kalori</div>
-                        <div className="text-xs font-bold text-on-surface">{item.calories} kkal</div>
+                        <div className="text-xs font-bold text-on-surface">{item.calories ?? 0} kkal</div>
                       </div>
                       <div>
                         <div className="text-[10px] text-primary font-bold">Protein</div>
-                        <div className="text-xs font-bold text-primary">{item.protein_g}g</div>
+                        <div className="text-xs font-bold text-primary">{item.protein_g ?? 0}g</div>
                       </div>
                       <div>
                         <div className="text-[10px] text-on-surface-variant font-bold">Lemak</div>
-                        <div className="text-xs font-bold text-on-surface">{item.fat_g}g</div>
+                        <div className="text-xs font-bold text-on-surface">{item.fat_g ?? 0}g</div>
                       </div>
                       <div>
                         <div className="text-[10px] text-on-surface-variant font-bold">Karbo</div>
-                        <div className="text-xs font-bold text-on-surface">{item.carbs_g}g</div>
+                        <div className="text-xs font-bold text-on-surface">{item.carbs_g ?? 0}g</div>
                       </div>
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                       <div className="flex items-center gap-2">
                         <span className="font-display text-lg font-bold text-primary">
-                          Rp {item.vip_price.toLocaleString('id-ID')}
+                          Rp {safeRp(vipPriceNum)}
                         </span>
-                        <span className="text-xs line-through text-outline">
-                          Rp {item.normal_price.toLocaleString('id-ID')}
-                        </span>
-                        <span className="text-[10px] font-bold text-on-secondary-container bg-secondary-container px-1.5 py-0.5 rounded">
-                          {item.discount_badge}
-                        </span>
+                        {normalPriceNum > vipPriceNum && (
+                          <span className="text-xs line-through text-outline">
+                            Rp {safeRp(normalPriceNum)}
+                          </span>
+                        )}
+                        {item.discount_badge && (
+                          <span className="text-[10px] font-bold text-on-secondary-container bg-secondary-container px-1.5 py-0.5 rounded">
+                            {item.discount_badge}
+                          </span>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-2">
@@ -805,7 +876,7 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
 
         {/* RIGHT COLUMN: 3 SIDEBAR WIDGETS (4 cols) */}
         <div className="lg:col-span-4 flex flex-col gap-4">
-          {/* WIDGET 1: CART SUMMARY (Sticky) */}
+          {/* WIDGET 1: CART SUMMARY */}
           <div
             id="batch-cart-widget"
             className="lg:sticky lg:top-20 bg-surface-container-lowest rounded-xl p-4 shadow-[4px_4px_0_0_#18181b] border-2 border-[#18181b] border-t-4 border-t-primary flex flex-col gap-3.5"
@@ -820,7 +891,6 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
               </span>
             </div>
 
-            {/* Selected Items */}
             {cart.length === 0 ? (
               <div className="p-4 text-center bg-surface-container-low rounded-lg text-xs text-on-surface-variant">
                 Keranjang masih kosong. Klik <strong>+ Tambah</strong> pada menu di samping!
@@ -839,12 +909,12 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
                         {c.day}: {c.name}
                       </span>
                       <span className="text-[11px] opacity-80">
-                        {c.qty}x @ Rp {c.price.toLocaleString('id-ID')}
+                        {c.qty}x @ Rp {safeRp(c.price)}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <span className="font-bold whitespace-nowrap">
-                        Rp {(c.price * c.qty).toLocaleString('id-ID')}
+                        Rp {safeRp(Number(c.price || 0) * Number(c.qty || 0))}
                       </span>
                       <button
                         type="button"
@@ -860,14 +930,32 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
               </div>
             )}
 
-            {/* Promo Code Input / Carried Pill */}
+            {/* Drop-off Location Selector (sets profiles.faculty_lobby upon ordering) */}
+            <div className="pt-2 border-t border-surface-container-highest space-y-1.5">
+              <label className="block text-[11px] font-bold text-on-surface">
+                Lokasi Drop-off Lobi Kampus:
+              </label>
+              <select
+                value={selectedDropoff}
+                onChange={(e) => setSelectedDropoff(e.target.value)}
+                className="w-full rounded-lg border border-[#18181b]/30 bg-surface-container-low px-2.5 py-2 text-xs font-semibold text-on-surface focus:outline-none focus:border-primary"
+              >
+                {DROPOFF_LOBBY_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Promo Code Input */}
             <div className="pt-2 border-t border-surface-container-highest space-y-2">
               <div className="flex gap-1.5">
                 <input
                   type="text"
                   value={promoInput}
                   onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
-                  placeholder="Kode promo (misal VIPHEMAT10)"
+                  placeholder="Kode voucher dari Admin"
                   className="flex-1 rounded-lg border border-[#18181b]/30 bg-surface-container-low px-2.5 py-1.5 text-xs font-mono font-bold text-on-surface focus:outline-none focus:border-primary"
                 />
                 <button
@@ -886,7 +974,7 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
                     onClick={() => {
                       setAppliedPromo(null);
                       setPromoInput('');
-                      if (onClearCarriedPromo) onClearCarriedPromo();
+                      onClearCarriedPromo?.();
                     }}
                     className="text-error hover:underline cursor-pointer"
                   >
@@ -900,19 +988,19 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
             <div className="flex flex-col gap-1.5 pt-2 border-t border-surface-container-highest text-xs">
               <div className="flex justify-between items-center text-on-surface-variant">
                 <span>Subtotal Menu</span>
-                <span className="font-bold text-on-surface">Rp {subtotal.toLocaleString('id-ID')}</span>
+                <span className="font-bold text-on-surface">Rp {safeRp(subtotal)}</span>
               </div>
               <div className="flex justify-between items-center text-primary">
                 <span className="flex items-center gap-1">
                   <span className="material-symbols-outlined text-[14px]">sell</span>
                   Diskon Kupon VIP
                 </span>
-                <span className="font-bold">-Rp {promoDiscount.toLocaleString('id-ID')}</span>
+                <span className="font-bold">-Rp {safeRp(promoDiscount)}</span>
               </div>
               <div className="flex justify-between items-center text-on-surface-variant">
                 <span className="flex items-center gap-1">
                   <span className="material-symbols-outlined text-[14px]">local_shipping</span>
-                  Drop-off Lobi {profile.campus_name || 'Kampus'}
+                  Ongkir Drop-off Lobi
                 </span>
                 <span className="text-[10px] text-on-secondary-container bg-secondary-container px-1.5 py-0.5 rounded font-bold">
                   GRATIS VIP
@@ -921,7 +1009,7 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
               <div className="flex justify-between items-center pt-2 mt-1 border-t border-surface-container-highest">
                 <span className="font-display text-base font-bold text-on-surface">Total Akhir</span>
                 <span className="font-display text-xl font-bold text-primary">
-                  Rp {totalFinal.toLocaleString('id-ID')}
+                  Rp {safeRp(totalFinal)}
                 </span>
               </div>
             </div>
@@ -944,11 +1032,8 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
                 ? 'Pemesanan Ditutup Sementara'
                 : isCheckingOut
                 ? 'Mengunci Slot Batch...'
-                : `Konfirmasi & Kunci Slot ${batchMenu.batch_code || 'Batch #43'}`}
+                : `Konfirmasi & Kunci Slot`}
             </button>
-            <span className="text-center text-[11px] text-on-surface-variant -mt-1">
-              Slot langsung diproteksi, bayar via QRIS / Saldo VIP
-            </span>
           </div>
 
           {/* WIDGET 2: TIMELINE FLOW BATCH */}
@@ -971,9 +1056,9 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
                         <span className="material-symbols-outlined text-[10px]">check</span>
                       </div>
                     ) : isActive ? (
-                      <div className="absolute -left-6 top-1 w-3.5 h-3.5 rounded-full bg-secondary ring-4 ring-secondary-container"></div>
+                      <div className="absolute -left-6 top-1 w-3.5 h-3.5 rounded-full bg-secondary ring-4 ring-secondary-container" />
                     ) : (
-                      <div className="absolute -left-6 top-1 w-3.5 h-3.5 rounded-full bg-surface-container-highest"></div>
+                      <div className="absolute -left-6 top-1 w-3.5 h-3.5 rounded-full bg-surface-container-highest" />
                     )}
                     <div className="flex items-center justify-between gap-2">
                       <span
@@ -987,7 +1072,7 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
                         <span className="text-[10px] text-primary font-bold">SELESAI</span>
                       ) : isActive ? (
                         <span className="text-[10px] bg-secondary-container text-on-secondary-container px-1.5 rounded font-bold">
-                          AKTIF SEKARANG
+                          AKTIF
                         </span>
                       ) : (
                         <span className="text-[10px] text-outline font-bold">MENDATANG</span>
@@ -999,120 +1084,110 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
               })}
             </div>
           </div>
-
-          {/* WIDGET 3: BENEFIT AKSES VIP BATCH */}
-          <div className="bg-surface-container-low rounded-xl p-4 shadow-[4px_4px_0_0_#18181b] border-2 border-[#18181b] flex flex-col gap-2">
-            <div className="flex items-center gap-2 text-primary">
-              <span className="material-symbols-outlined text-[20px]">verified</span>
-              <span className="text-xs font-bold uppercase tracking-wider">Benefit Akses VIP Batch</span>
-            </div>
-            <ul className="flex flex-col gap-1.5 text-xs text-on-surface-variant">
-              <li className="flex items-start gap-2">
-                <span className="material-symbols-outlined text-[16px] text-primary mt-0.5">check_circle</span>
-                <span>Jaminan porsi tidak kehabisan menu favorit.</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="material-symbols-outlined text-[16px] text-primary mt-0.5">check_circle</span>
-                <span>Bebas ubah alamat gedung / lobi hingga H-1 pukul 20.00 WIB.</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="material-symbols-outlined text-[16px] text-primary mt-0.5">check_circle</span>
-                <span>Prioritas jalur antrian cepat di loker drop-off satpam lobi.</span>
-              </li>
-            </ul>
-          </div>
         </div>
       </div>
 
-      {/* BOTTOM SECTION: BATCH ORDER HISTORY */}
+      {/* BOTTOM SECTION: USER'S REAL BATCH ORDERS */}
       <section className="w-full bg-surface-container-lowest rounded-xl p-5 md:p-6 shadow-[4px_4px_0_0_#18181b] border-2 border-[#18181b] flex flex-col gap-4 mt-2">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h3 className="font-display text-xl text-on-surface font-bold">
-              Riwayat &amp; Status Pesanan Batch PO
+              Pesanan Batch PO Saya
             </h3>
             <p className="text-xs sm:text-sm text-on-surface-variant">
-              Pantau pesanan batch sebelumnya dan pesan ulang kombinasi favoritmu dengan satu klik.
+              Daftar pesanan aktif dan riwayat pemesanan Batch PO akun Anda.
             </p>
           </div>
           <span className="text-[11px] font-bold text-on-surface-variant">
-            Total {orders.length} Batch Terselesaikan
+            Total {orders.length} Pesanan
           </span>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-surface-container-low text-on-surface-variant text-[11px] font-bold uppercase">
-                <th className="py-3 px-4 rounded-l-lg">BATCH ID</th>
-                <th className="py-3 px-4">PERIODE TANGGAL</th>
-                <th className="py-3 px-4">MENU TERPILIH</th>
-                <th className="py-3 px-4 text-center">TOTAL BOKS</th>
-                <th className="py-3 px-4">STATUS DROP-OFF</th>
-                <th className="py-3 px-4 rounded-r-lg text-right">AKSI</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-surface-container-high text-xs sm:text-sm">
-              {orders.map((ord) => {
-                const isDelivered = ord.dropoff_status.toLowerCase().includes('terkirim');
-                const isWaiting = ord.dropoff_status.toLowerCase().includes('menunggu');
-                return (
-                  <tr key={ord.id} className="hover:bg-surface-container-low/50 transition-colors">
-                    <td className="py-3.5 px-4 font-bold text-on-surface font-mono whitespace-nowrap">
-                      {ord.order_code}
-                    </td>
-                    <td className="py-3.5 px-4 text-on-surface-variant whitespace-nowrap">{ord.period_label}</td>
-                    <td className="py-3.5 px-4">
-                      <span className="font-bold text-on-surface block">{ord.menu_summary}</span>
-                      <span className="text-[11px] text-outline">{ord.subtitle_label}</span>
-                    </td>
-                    <td className="py-3.5 px-4 text-center font-bold text-on-surface whitespace-nowrap">
-                      {ord.total_boxes} Boks
-                    </td>
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      {isDelivered ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container text-[11px] font-bold">
-                          <span className="w-1.5 h-1.5 rounded-full bg-secondary animate-ping"></span>
-                          {ord.dropoff_status}
+        {orders.length === 0 ? (
+          <div className="p-6 rounded-xl bg-surface-container-low text-center text-xs text-on-surface-variant">
+            Belum ada pesanan Batch PO. Pilih menu di atas lalu klik <strong>Konfirmasi &amp; Kunci Slot</strong>.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-surface-container-low text-on-surface-variant text-[11px] font-bold uppercase">
+                  <th className="py-3 px-4 rounded-l-lg">ORDER ID</th>
+                  <th className="py-3 px-4">PERIODE</th>
+                  <th className="py-3 px-4">MENU TERPILIH</th>
+                  <th className="py-3 px-4 text-center">TOTAL BOKS</th>
+                  <th className="py-3 px-4">STATUS DROP-OFF</th>
+                  <th className="py-3 px-4 rounded-r-lg text-right">AKSI</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-surface-container-high text-xs sm:text-sm">
+                {orders.map((ord) => {
+                  const statusStr = String(ord.dropoff_status || 'Terkonfirmasi');
+                  const statusLower = statusStr.toLowerCase();
+                  const isDelivered = statusLower.includes('terkirim');
+                  const isWaiting = statusLower.includes('menunggu') || statusLower.includes('terkonfirmasi');
+                  return (
+                    <tr key={ord.id} className="hover:bg-surface-container-low/50 transition-colors">
+                      <td className="py-3.5 px-4 font-bold text-on-surface font-mono whitespace-nowrap">
+                        {ord.order_code || '-'}
+                      </td>
+                      <td className="py-3.5 px-4 text-on-surface-variant whitespace-nowrap">
+                        {ord.period_label || '-'}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <span className="font-bold text-on-surface block">{ord.menu_summary || '-'}</span>
+                        <span className="text-[11px] text-outline">
+                          {ord.dropoff_location || ord.subtitle_label || '-'}
                         </span>
-                      ) : isWaiting ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">
-                          <span className="material-symbols-outlined text-[14px]">schedule</span>
-                          {ord.dropoff_status}
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface text-[11px] font-bold">
-                          <span className="material-symbols-outlined text-[14px] text-primary">done_all</span>
-                          {ord.dropoff_status}
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setInvoiceOrder(ord)}
-                          className="px-2.5 py-1.5 rounded-lg bg-surface-container-high text-on-surface text-[11px] font-bold hover:bg-surface-container-highest transition-colors inline-flex items-center gap-1 shadow-[1px_1px_0_0_#18181b] cursor-pointer"
-                        >
-                          <span className="material-symbols-outlined text-[15px]">receipt_long</span>
-                          Invoice
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleReorder(ord)}
-                          className="px-2.5 py-1.5 rounded-lg bg-primary-container text-on-primary text-[11px] font-bold shadow-[1px_1px_0_0_#18181b] hover:-translate-y-0.5 transition-all inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <span className="material-symbols-outlined text-[15px]">replay</span>
-                          Re-order
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                      </td>
+                      <td className="py-3.5 px-4 text-center font-bold text-on-surface whitespace-nowrap">
+                        {Number(ord.total_boxes ?? 1)} Boks
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        {isDelivered ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container text-[11px] font-bold">
+                            <span className="w-1.5 h-1.5 rounded-full bg-secondary animate-ping" />
+                            {statusStr}
+                          </span>
+                        ) : isWaiting ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">
+                            <span className="material-symbols-outlined text-[14px]">schedule</span>
+                            {statusStr}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface text-[11px] font-bold">
+                            <span className="material-symbols-outlined text-[14px] text-primary">done_all</span>
+                            {statusStr}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setInvoiceOrder(ord)}
+                            className="px-2.5 py-1.5 rounded-lg bg-surface-container-high text-on-surface text-[11px] font-bold hover:bg-surface-container-highest transition-colors inline-flex items-center gap-1 shadow-[1px_1px_0_0_#18181b] cursor-pointer"
+                          >
+                            <span className="material-symbols-outlined text-[15px]">receipt_long</span>
+                            Invoice
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleReorder(ord)}
+                            className="px-2.5 py-1.5 rounded-lg bg-primary-container text-on-primary text-[11px] font-bold shadow-[1px_1px_0_0_#18181b] hover:-translate-y-0.5 transition-all inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <span className="material-symbols-outlined text-[15px]">replay</span>
+                            Re-order
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       {/* Invoice Modal */}
@@ -1138,7 +1213,7 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
             <div className="space-y-2 text-xs">
               <div className="flex justify-between">
                 <span className="text-stone-500">Periode:</span>
-                <span className="font-bold">{invoiceOrder.period_label}</span>
+                <span className="font-bold">{invoiceOrder.period_label || '-'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-stone-500">Lokasi Drop-off:</span>
@@ -1146,29 +1221,31 @@ export const BatchPoTab: React.FC<BatchPoTabProps> = ({
               </div>
               <div className="flex justify-between">
                 <span className="text-stone-500">Status:</span>
-                <span className="font-bold text-primary">{invoiceOrder.dropoff_status}</span>
+                <span className="font-bold text-primary">{invoiceOrder.dropoff_status || 'Terkonfirmasi'}</span>
               </div>
             </div>
 
             <div className="bg-surface-container-low rounded-xl p-3 space-y-2 text-xs">
               <p className="font-bold text-on-surface">Daftar Menu:</p>
-              {(invoiceOrder.items || []).map((it, i) => (
+              {parseOrderItems(invoiceOrder.items).map((it, i) => (
                 <div key={i} className="flex justify-between">
                   <span>
                     {it.qty}x {it.name}
                   </span>
-                  <span className="font-bold">Rp {(it.price * it.qty).toLocaleString('id-ID')}</span>
+                  <span className="font-bold">
+                    Rp {safeRp(Number(it.price || 0) * Number(it.qty || 0))}
+                  </span>
                 </div>
               ))}
-              {invoiceOrder.discount_amount > 0 && (
+              {Number(invoiceOrder.discount_amount || 0) > 0 && (
                 <div className="flex justify-between text-primary font-bold pt-1 border-t border-stone-200">
                   <span>Diskon ({invoiceOrder.promo_code || 'VIP'}):</span>
-                  <span>-Rp {invoiceOrder.discount_amount.toLocaleString('id-ID')}</span>
+                  <span>-Rp {safeRp(invoiceOrder.discount_amount)}</span>
                 </div>
               )}
               <div className="flex justify-between font-bold text-sm pt-1 border-t border-stone-300">
                 <span>Total Bayar:</span>
-                <span className="text-primary">Rp {invoiceOrder.total_paid.toLocaleString('id-ID')}</span>
+                <span className="text-primary">Rp {safeRp(invoiceOrder.total_paid)}</span>
               </div>
             </div>
 

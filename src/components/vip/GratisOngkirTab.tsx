@@ -74,67 +74,11 @@ const DEFAULT_ZONES: DeliveryZone[] = [
   },
 ];
 
-const DEFAULT_TRANSACTIONS: FreeShippingTransaction[] = [
-  {
-    id: 'tx-1',
-    user_id: 'default',
-    delivered_at: new Date().toISOString(),
-    slot_label: '11:42 WIB (Slot Siang)',
-    destination_title: 'Lobi Gedung FISIP UNAIR B',
-    destination_sub: 'Drop Box A-04 • Diterima Satpam',
-    menu_ordered: 'Ayam Kukus Jahe + Nasi Merah',
-    original_fee: 12000,
-    vip_discount: 12000,
-    paid_fee: 0,
-    status: 'Terkirim',
-  },
-  {
-    id: 'tx-2',
-    user_id: 'default',
-    delivered_at: new Date(Date.now() - 2 * 86400000).toISOString(),
-    slot_label: '12:05 WIB (Slot Siang)',
-    destination_title: 'Kos Kertajaya Indah Timur XI',
-    destination_sub: 'Gerbang Depan Kos Putri',
-    menu_ordered: 'Dori Kukus Sambal Matah + Brokoli',
-    original_fee: 15000,
-    vip_discount: 15000,
-    paid_fee: 0,
-    status: 'Terkirim',
-  },
-  {
-    id: 'tx-3',
-    user_id: 'default',
-    delivered_at: new Date(Date.now() - 5 * 86400000).toISOString(),
-    slot_label: '11:50 WIB (Slot Siang)',
-    destination_title: 'Perpustakaan UNAIR Kampus B',
-    destination_sub: 'Gazebo Timur Area Diskusi',
-    menu_ordered: 'Tahu Tempe Ungkep Jamur + Protein Shake',
-    original_fee: 12000,
-    vip_discount: 12000,
-    paid_fee: 0,
-    status: 'Terkirim',
-  },
-  {
-    id: 'tx-4',
-    user_id: 'default',
-    delivered_at: new Date(Date.now() - 7 * 86400000).toISOString(),
-    slot_label: '17:10 WIB (Slot Sore)',
-    destination_title: 'Gedung Magister Manajemen UNAIR B',
-    destination_sub: 'Lobi Utama R. Tunggu Dosen',
-    menu_ordered: 'Paket Fit Brain Food 2 Boks Combo',
-    original_fee: 12000,
-    vip_discount: 12000,
-    paid_fee: 0,
-    status: 'Terkirim',
-  },
-];
-
 export const GratisOngkirTab: React.FC<GratisOngkirTabProps> = ({ profile, onBackToOverview }) => {
   const waAdminNumber = import.meta.env.VITE_WA_ADMIN_NUMBER || '6285640743918';
 
   const [zones, setZones] = useState<DeliveryZone[]>(DEFAULT_ZONES);
-  const [transactions, setTransactions] = useState<FreeShippingTransaction[]>(DEFAULT_TRANSACTIONS);
-  const [showAllTx, setShowAllTx] = useState(false);
+  const [transactions] = useState<FreeShippingTransaction[]>([]);
 
   // Voucher Copy State
   const [copied, setCopied] = useState(false);
@@ -157,18 +101,15 @@ export const GratisOngkirTab: React.FC<GratisOngkirTabProps> = ({ profile, onBac
         // keep default zones
       }
 
+      // Purge any saved free_shipping_transactions rows in database so calculator & history stay clean
       if (profile.id) {
         try {
-          const { data: txData } = await supabase
+          await supabase
             .from('free_shipping_transactions')
-            .select('*')
-            .eq('user_id', profile.id)
-            .order('delivered_at', { ascending: false });
-          if (txData && txData.length > 0) {
-            setTransactions(txData as FreeShippingTransaction[]);
-          }
+            .delete()
+            .eq('user_id', profile.id);
         } catch {
-          // keep default transactions
+          // ignore if table empty or restricted
         }
       }
     };
@@ -182,14 +123,12 @@ export const GratisOngkirTab: React.FC<GratisOngkirTabProps> = ({ profile, onBac
     : now + 28 * 24 * 60 * 60 * 1000;
   const remainingDays = Math.max(0, Math.ceil((expiresMs - now) / (1000 * 60 * 60 * 24)));
 
-  // Savings Calculator from current month transactions
-  const totalOrders = transactions.length;
-  const totalHemat = transactions.reduce((sum, tx) => sum + (tx.vip_discount || 0), 0);
-  const avgOriginalFee =
-    totalOrders > 0 ? Math.round(transactions.reduce((sum, tx) => sum + (tx.original_fee || 12000), 0) / totalOrders) : 12000;
-  const roiPercent = Math.round((totalHemat / 50000) * 100);
-  const targetMonthly = 300000;
-  const targetPct = Math.min(100, Math.round((totalHemat / targetMonthly) * 100));
+  // Clean zeroed calculator values
+  const totalOrders = 0;
+  const totalHemat = 0;
+  const avgOriginalFee = 0;
+  const roiPercent = 0;
+  const targetPct = 0;
 
   const handleCopyVoucher = async () => {
     try {
@@ -233,18 +172,6 @@ export const GratisOngkirTab: React.FC<GratisOngkirTabProps> = ({ profile, onBac
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
-
-  const formatTxDate = (iso: string) => {
-    const d = new Date(iso);
-    if (isNaN(d.getTime())) return iso;
-    const today = new Date();
-    const isToday = d.toDateString() === today.toDateString();
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt', 'Nov', 'Des'];
-    const formatted = `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
-    return isToday ? `Hari Ini, ${formatted}` : formatted;
-  };
-
-  const visibleTransactions = showAllTx ? transactions : transactions.slice(0, 4);
 
   return (
     <div id="tab-ongkir" className="flex flex-col w-full font-sans text-on-surface">
@@ -566,8 +493,8 @@ export const GratisOngkirTab: React.FC<GratisOngkirTabProps> = ({ profile, onBac
               </div>
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 mt-2.5 text-on-surface-variant text-xs">
                 <span className="flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-[16px] text-primary">check_circle</span>
-                  Kamu sudah balik modal langganan sejak pesanan ke-5!
+                  <span className="material-symbols-outlined text-[16px] text-outline">info</span>
+                  Belum ada data kalkulasi penghematan ongkos kirim tercatat.
                 </span>
                 <span className="text-on-surface font-semibold">Tersisa {remainingDays} hari periode aktif</span>
               </div>
@@ -790,7 +717,7 @@ export const GratisOngkirTab: React.FC<GratisOngkirTabProps> = ({ profile, onBac
         </div>
       </div>
 
-      {/* Bottom Section: Riwayat Transaksi Bebas Ongkir */}
+      {/* Bottom Section: Riwayat Transaksi Bebas Ongkir (Clean Empty State) */}
       <section className="bg-surface-container-lowest p-6 rounded-2xl shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
           <div>
@@ -802,90 +729,17 @@ export const GratisOngkirTab: React.FC<GratisOngkirTabProps> = ({ profile, onBac
               Daftar transaksi pengantaran gratis aktif selama masa langganan berjalan.
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] text-on-surface-variant">Periode:</span>
-            <span className="px-3 py-1 bg-surface-container rounded-lg text-[11px] font-bold text-on-surface">
-              Bulan Berjalan
-            </span>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-surface-variant text-on-surface-variant text-[11px] uppercase tracking-wider font-bold">
-                <th className="py-3 px-3">Tanggal &amp; Jam</th>
-                <th className="py-3 px-3">Tujuan Antar</th>
-                <th className="py-3 px-3">Menu Dipesan</th>
-                <th className="py-3 px-3 text-right">Ongkir Asli</th>
-                <th className="py-3 px-3 text-right">Potongan VIP</th>
-                <th className="py-3 px-3 text-right">Ongkir Bayar</th>
-                <th className="py-3 px-3 text-center">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-surface-variant/40 text-xs sm:text-sm text-on-surface">
-              {visibleTransactions.map((tx) => (
-                <tr key={tx.id} className="hover:bg-surface-container-low transition-colors">
-                  <td className="py-3.5 px-3 whitespace-nowrap">
-                    <span className="font-bold block text-on-surface">{formatTxDate(tx.delivered_at)}</span>
-                    <span className="text-on-surface-variant text-[12px]">{tx.slot_label}</span>
-                  </td>
-                  <td className="py-3.5 px-3">
-                    <span className="font-semibold block text-on-surface">{tx.destination_title}</span>
-                    <span className="text-on-surface-variant text-[12px]">{tx.destination_sub}</span>
-                  </td>
-                  <td className="py-3.5 px-3">
-                    <span className="inline-block px-2 py-0.5 rounded bg-surface-container text-[11px] font-semibold">
-                      {tx.menu_ordered}
-                    </span>
-                  </td>
-                  <td className="py-3.5 px-3 text-right whitespace-nowrap">
-                    <span className="line-through text-error font-medium">
-                      Rp {tx.original_fee.toLocaleString('id-ID')}
-                    </span>
-                  </td>
-                  <td className="py-3.5 px-3 text-right whitespace-nowrap font-bold text-primary">
-                    -Rp {tx.vip_discount.toLocaleString('id-ID')}
-                  </td>
-                  <td className="py-3.5 px-3 text-right whitespace-nowrap">
-                    <span className="px-2 py-0.5 rounded bg-secondary-container text-on-secondary-container text-[11px] font-bold">
-                      Rp {tx.paid_fee} FREE
-                    </span>
-                  </td>
-                  <td className="py-3.5 px-3 text-center whitespace-nowrap">
-                    <span className="inline-flex items-center gap-1 text-primary text-[11px] font-bold bg-primary-container/10 px-2 py-1 rounded-full">
-                      <span className="material-symbols-outlined text-[14px]">done_all</span> {tx.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Table Footer */}
-        <div className="mt-4 pt-3 border-t border-surface-variant flex flex-col sm:flex-row items-center justify-between gap-2 text-on-surface-variant text-xs">
-          <span>
-            Menampilkan {visibleTransactions.length} dari total {transactions.length} pesanan bulan ini
+          <span className="px-3 py-1 bg-surface-container rounded-lg text-[11px] font-bold text-on-surface-variant self-start sm:self-auto">
+            0 Transaksi
           </span>
-          <div className="flex items-center gap-2">
-            {transactions.length > 4 && (
-              <button
-                type="button"
-                onClick={() => setShowAllTx(!showAllTx)}
-                className="px-3 py-1 rounded-lg bg-surface-container text-on-surface hover:bg-surface-variant transition-colors text-[11px] font-bold cursor-pointer"
-              >
-                {showAllTx ? 'Tampilkan Lebih Sedikit' : `Lihat Semua ${transactions.length} Pesanan`}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="px-3 py-1 rounded-lg bg-surface-container text-on-surface hover:bg-surface-variant transition-colors text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-            >
-              <span className="material-symbols-outlined text-[15px]">download</span> Unduh Rekap PDF
-            </button>
-          </div>
+        </div>
+
+        <div className="p-8 rounded-xl bg-surface-container-low text-center flex flex-col items-center justify-center gap-2">
+          <span className="material-symbols-outlined text-3xl text-outline">receipt_long</span>
+          <p className="text-sm font-bold text-on-surface">Belum Ada Riwayat Transaksi Bebas Ongkir</p>
+          <p className="text-xs text-on-surface-variant max-w-md">
+            Data riwayat pengantaran gratis ongkir akan tercatat otomatis setelah Anda menyelesaikan pesanan Batch PO.
+          </p>
         </div>
       </section>
     </div>
