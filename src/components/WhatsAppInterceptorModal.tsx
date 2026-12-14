@@ -53,27 +53,27 @@ export const WhatsAppInterceptorModal: React.FC<WhatsAppInterceptorModalProps> =
     try {
       const fullPhoneNumber = `+62${cleanPhone}`;
 
-      // Update Supabase profiles table
-      const { error: profileErr } = await supabase
+      // Upsert phone_number into Supabase profiles table
+      const { error: upsertErr } = await supabase
         .from('profiles')
-        .update({
-          phone_number: cleanPhone,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', userId)
-        .single();
-
-      if (profileErr) {
-        // If profile row didn't exist yet, try upsert
-        const { error: upsertErr } = await supabase
-          .from('profiles')
-          .upsert({
+        .upsert(
+          {
             id: userId,
             email: userEmail,
-            phone_number: cleanPhone,
-            updated_at: new Date().toISOString(),
-          });
-        if (upsertErr) throw upsertErr;
+            phone_number: fullPhoneNumber,
+          },
+          { onConflict: 'id' }
+        );
+
+      if (upsertErr) throw upsertErr;
+
+      // Also sync user_metadata so checkout flow stays consistent
+      try {
+        await supabase.auth.updateUser({
+          data: { phone_number: fullPhoneNumber },
+        });
+      } catch {
+        // non-blocking
       }
 
       onSuccess(fullPhoneNumber);

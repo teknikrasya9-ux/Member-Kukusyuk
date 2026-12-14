@@ -378,7 +378,7 @@ export const AdminApprovalsPage: React.FC = () => {
                               className="relative group inline-block rounded-xl overflow-hidden border border-gray-300 shadow-sm hover:shadow-md transition cursor-pointer"
                             >
                               <img
-                                src={sub.payment_proof_url}
+                                src={sub.proof_url || sub.payment_proof_url}
                                 alt="Proof"
                                 className="w-12 h-14 object-cover"
                               />

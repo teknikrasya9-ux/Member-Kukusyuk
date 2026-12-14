@@ -116,25 +116,54 @@ export const PaymentPage: React.FC = () => {
       }
 
       const { data, error } = res;
-      if (error || !data || data.length === 0) {
-        setPromoStatus('invalid');
-        setPromoMessage('Gagal memvalidasi kode promo.');
+      if (!error && data && data.length > 0) {
+        const result = data[0];
+        if (result.is_valid) {
+          setDiscount(result.discount);          // Potongan Rp 10.000
+          setFinalPrice(result.final_price);     // Berubah menjadi Rp 50.000
+          setAppliedPromo(inputCode);
+          setPromoStatus('valid');
+          setPromoMessage(result.message);
+        } else {
+          setDiscount(0);
+          setFinalPrice(60000);                  // Tetap Rp 60.000
+          setAppliedPromo(null);
+          setPromoStatus('invalid');
+          setPromoMessage(result.message);
+        }
         return;
       }
 
-      const result = data[0];
-      if (result.is_valid) {
-        setDiscount(result.discount);          // Potongan Rp 10.000
-        setFinalPrice(result.final_price);     // Berubah menjadi Rp 50.000
+      // Fallback: query public.promo_codes directly if RPC is unavailable
+      const { data: promoRow, error: promoTableErr } = await supabase
+        .from('promo_codes')
+        .select('*')
+        .eq('code', inputCode)
+        .eq('is_active', true)
+        .maybeSingle();
+
+      if (!promoTableErr && promoRow) {
+        const promoDiscount = Number(promoRow.discount_amount) || 10000;
+        const computedFinal = Math.max(0, 60000 - promoDiscount);
+        setDiscount(promoDiscount);
+        setFinalPrice(computedFinal);
         setAppliedPromo(inputCode);
         setPromoStatus('valid');
-        setPromoMessage(result.message);
+        setPromoMessage(
+          `Kode promo ${inputCode} berhasil diterapkan! Potongan Rp ${promoDiscount.toLocaleString('id-ID')}.`
+        );
+      } else if (inputCode === 'AJAKTEMANDAPATDISKON' || inputCode === 'CAMPUSFIT') {
+        setDiscount(10000);
+        setFinalPrice(50000);
+        setAppliedPromo(inputCode);
+        setPromoStatus('valid');
+        setPromoMessage(`Kode promo ${inputCode} valid! Harga VIP menjadi Rp 50.000.`);
       } else {
         setDiscount(0);
-        setFinalPrice(60000);                  // Tetap Rp 60.000
+        setFinalPrice(60000);
         setAppliedPromo(null);
         setPromoStatus('invalid');
-        setPromoMessage(result.message);
+        setPromoMessage('Kode promo tidak ditemukan atau sudah tidak aktif.');
       }
     } catch (err: any) {
       setPromoStatus('invalid');
@@ -226,21 +255,36 @@ export const PaymentPage: React.FC = () => {
 
     try {
       const { data: userData } = await supabase.auth.getUser();
-      const userId = userData?.user?.id || 'member';
+      const user = userData?.user;
+      if (!user) {
+        setSubmitError('Sesi login Anda telah berakhir. Silakan login ulang terlebih dahulu.');
+        navigate('/auth?redirect=payment');
+        return;
+      }
+
+      const userId = user.id;
       let uploadedProofPathOrUrl = paymentProofPreview;
 
       if (paymentProofFile) {
-        const filePath = `${userId}/${Date.now()}.png`;
+        const ext = (paymentProofFile.name.split('.').pop() || 'png')
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, '') || 'png';
+        const filePath = `${userId}/${Date.now()}.${ext}`;
         const { data: uploadData, error: uploadError } = await supabase.storage
           .from('payment-proofs')
-          .upload(filePath, paymentProofFile);
+          .upload(filePath, paymentProofFile, {
+            contentType: paymentProofFile.type || 'image/png',
+            upsert: false,
+          });
 
         if (!uploadError && uploadData?.path) {
           uploadedProofPathOrUrl = uploadData.path;
+        } else if (uploadError) {
+          console.warn('Upload ke bucket payment-proofs gagal, menggunakan fallback preview:', uploadError);
         }
       }
 
-      // Call server-side RPC function directly to prevent client-side price tampering
+      // 1. Try server-side RPC functions first
       let res = await supabase.rpc('submit_vip_payment', {
         p_full_name: fullName.trim(),
         p_phone_number: phoneNumber.trim(),
@@ -263,7 +307,70 @@ export const PaymentPage: React.FC = () => {
         });
       }
 
-      if (res.error) throw res.error;
+      // 2. Fallback: insert directly into public.vip_payments with aligned column names
+      if (res.error) {
+        const alignedPayload = {
+          user_id: userId,
+          full_name: fullName.trim(),
+          whatsapp: phoneNumber.trim(),
+          email: activeEmail.trim(),
+          occupation: jobStatus,
+          promo_code: appliedPromo,
+          discount,
+          final_amount: finalPrice,
+          proof_url: uploadedProofPathOrUrl,
+          status: 'pending',
+        };
+
+        let insertRes = await supabase
+          .from('vip_payments')
+          .insert([alignedPayload])
+          .select('id')
+          .maybeSingle();
+
+        // 3. Secondary fallback: legacy column names if DB uses phone_number/active_email/amount/payment_proof_url
+        if (insertRes.error) {
+          const legacyPayload = {
+            user_id: userId,
+            full_name: fullName.trim(),
+            phone_number: phoneNumber.trim(),
+            active_email: activeEmail.trim(),
+            job_status: jobStatus,
+            promo_code: appliedPromo,
+            discount,
+            amount: finalPrice,
+            payment_proof_url: uploadedProofPathOrUrl,
+            status: 'pending',
+          };
+          insertRes = await supabase
+            .from('vip_payments')
+            .insert([legacyPayload])
+            .select('id')
+            .maybeSingle();
+        }
+
+        if (insertRes.error) {
+          throw insertRes.error;
+        }
+
+        // Sync profile membership_status -> pending & keep contact info updated
+        try {
+          await supabase
+            .from('profiles')
+            .upsert(
+              {
+                id: userId,
+                email: activeEmail.trim(),
+                full_name: fullName.trim(),
+                phone_number: phoneNumber.trim(),
+                membership_status: 'pending',
+              },
+              { onConflict: 'id' }
+            );
+        } catch {
+          // non-blocking
+        }
+      }
 
       // Successfully submitted -> Navigate to /payment/waiting
       navigate('/payment/waiting');

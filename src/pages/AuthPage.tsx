@@ -5,7 +5,7 @@ import { ForgotPasswordModal } from '../components/ForgotPasswordModal';
 import { WhatsAppInterceptorModal } from '../components/WhatsAppInterceptorModal';
 import { TermsModal } from '../components/TermsModal';
 import { DestinationViews } from '../components/DestinationViews';
-import { supabase } from '../lib/supabaseClient';
+import { supabase, ADMIN_EMAIL, isSupabaseConfigured } from '../lib/supabaseClient';
 
 export const AuthPage: React.FC = () => {
   const navigate = useNavigate();
@@ -43,42 +43,151 @@ export const AuthPage: React.FC = () => {
   const [regSuccess, setRegSuccess] = useState<string | null>(null);
   const [isRegisterLoading, setIsRegisterLoading] = useState(false);
 
-  // Check URL params on initial mount
+  // Ensure user row exists in public.profiles
+  const ensureUserProfile = async (
+    userObj: any,
+    overrides?: { full_name?: string; phone_number?: string }
+  ) => {
+    if (!userObj?.id) return null;
+
+    const meta = userObj.user_metadata || {};
+    const derivedFullName =
+      overrides?.full_name ||
+      meta.full_name ||
+      `${meta.first_name || ''} ${meta.surname || ''}`.trim() ||
+      userObj.email?.split('@')[0] ||
+      'Member';
+
+    const rawPhone = overrides?.phone_number || meta.phone_number || '';
+    let derivedPhone = rawPhone ? String(rawPhone).trim() : '';
+    if (derivedPhone && !derivedPhone.startsWith('+62')) {
+      const digits = derivedPhone.replace(/\D/g, '');
+      if (digits.startsWith('62')) derivedPhone = `+${digits}`;
+      else if (digits.startsWith('0')) derivedPhone = `+62${digits.slice(1)}`;
+      else if (digits) derivedPhone = `+62${digits}`;
+    }
+
+    const isOfficialAdminEmail =
+      userObj.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+
+    try {
+      const { data: existingProf, error: selectErr } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', userObj.id)
+        .maybeSingle();
+
+      if (!selectErr && existingProf) {
+        const updates: Record<string, any> = {};
+        if (!existingProf.full_name && derivedFullName) {
+          updates.full_name = derivedFullName;
+        }
+        if (!existingProf.phone_number && derivedPhone) {
+          updates.phone_number = derivedPhone;
+        }
+        if (Object.keys(updates).length > 0) {
+          const { data: updatedProf } = await supabase
+            .from('profiles')
+            .update(updates)
+            .eq('id', userObj.id)
+            .select('*')
+            .maybeSingle();
+          return updatedProf || { ...existingProf, ...updates };
+        }
+        return existingProf;
+      }
+
+      const fullPayload: Record<string, any> = {
+        id: userObj.id,
+        email: userObj.email || '',
+        full_name: derivedFullName,
+        role: isOfficialAdminEmail ? 'admin' : 'member',
+        membership_status: isOfficialAdminEmail ? 'active' : 'free',
+      };
+      if (derivedPhone) {
+        fullPayload.phone_number = derivedPhone;
+      }
+
+      let { data: upsertedProf, error: upsertErr } = await supabase
+        .from('profiles')
+        .upsert(fullPayload, { onConflict: 'id' })
+        .select('*')
+        .maybeSingle();
+
+      // Fallback if optional phone_number column is not present in DB schema
+      if (upsertErr && derivedPhone) {
+        const { phone_number: _omit, ...minimalPayload } = fullPayload;
+        const retry = await supabase
+          .from('profiles')
+          .upsert(minimalPayload, { onConflict: 'id' })
+          .select('*')
+          .maybeSingle();
+        upsertedProf = retry.data;
+        upsertErr = retry.error;
+      }
+
+      if (upsertErr) {
+        console.error('Gagal menyimpan profil ke public.profiles:', upsertErr);
+      }
+
+      return upsertedProf || fullPayload;
+    } catch (err) {
+      console.error('Error ensureUserProfile:', err);
+      return null;
+    }
+  };
+
+  // Check URL params & handle email confirmation callback on initial mount
   useEffect(() => {
+    let checkoutRedirect = false;
     try {
       const params = new URLSearchParams(window.location.search);
       const redirectParam = params.get('redirect');
       if (redirectParam === 'checkout') {
+        checkoutRedirect = true;
         setIsFromCheckout(true);
       }
     } catch {
       // ignore
     }
-  }, []);
+
+    const isEmailConfirmCallback =
+      window.location.hash.includes('access_token') ||
+      window.location.search.includes('code=');
+
+    if (!isEmailConfirmCallback) return;
+
+    const { data: authListener } = supabase.auth.onAuthStateChange(
+      async (event, session) => {
+        if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && session?.user) {
+          await ensureUserProfile(session.user);
+          if (!checkoutRedirect) {
+            navigate('/introduction');
+          }
+        }
+      }
+    );
+
+    return () => {
+      authListener.subscription.unsubscribe();
+    };
+  }, [navigate]);
 
   // Post-auth redirect handler according to specifications
   const handlePostAuthRedirect = async (userObj: any) => {
     setCurrentUser(userObj);
 
-    if (!isFromCheckout) {
-      // Check profile membership_status in Supabase
-      try {
-        const { data: prof } = await supabase
-          .from('profiles')
-          .select('membership_status, role')
-          .eq('id', userObj.id)
-          .maybeSingle();
+    // Ensure profile exists in public.profiles on first login
+    const prof = await ensureUserProfile(userObj);
 
-        if (prof?.role === 'admin') {
-          navigate('/admin/dashboard');
-          return;
-        }
-        if (prof?.membership_status && prof.membership_status !== 'free') {
-          navigate('/dashboard');
-          return;
-        }
-      } catch {
-        // fallback below
+    if (!isFromCheckout) {
+      if (prof?.role === 'admin') {
+        navigate('/admin/dashboard');
+        return;
+      }
+      if (prof?.membership_status && prof.membership_status !== 'free') {
+        navigate('/dashboard');
+        return;
       }
 
       if (userObj?.user_metadata?.is_vip) {
@@ -90,22 +199,8 @@ export const AuthPage: React.FC = () => {
     }
 
     // 2. If YES from checkout -> check phone number
-    let phoneNumber: string | null = userObj?.user_metadata?.phone_number || null;
-
-    // Double check profiles table in Supabase
-    try {
-      const { data: profileData } = await supabase
-        .from('profiles')
-        .select('phone_number')
-        .eq('id', userObj.id)
-        .single();
-
-      if (profileData && profileData.phone_number) {
-        phoneNumber = profileData.phone_number;
-      }
-    } catch {
-      // ignore fallback
-    }
+    let phoneNumber: string | null =
+      prof?.phone_number || userObj?.user_metadata?.phone_number || null;
 
     if (phoneNumber && phoneNumber.trim() !== '') {
       // Phone is already registered -> direct to payment/checkout
@@ -143,8 +238,8 @@ export const AuthPage: React.FC = () => {
       if (error) throw error;
       if (!data.user) throw new Error('Pengguna tidak ditemukan.');
 
-      // Success -> post auth flow
-      handlePostAuthRedirect(data.user);
+      // Success -> post auth flow (sync profile & redirect)
+      await handlePostAuthRedirect(data.user);
     } catch (err: any) {
       setLoginError(
         err?.message || 'Email atau kata sandi tidak cocok. Silakan coba lagi.'
@@ -174,10 +269,15 @@ export const AuthPage: React.FC = () => {
       return;
     }
 
-    // Validation 3: Phone number (9-13 digits)
-    const cleanPhone = regPhone.replace(/\D/g, '');
+    // Validation 3: Phone number (9-13 digits after +62)
+    let cleanPhone = regPhone.replace(/\D/g, '');
+    if (cleanPhone.startsWith('62')) {
+      cleanPhone = cleanPhone.slice(2);
+    } else if (cleanPhone.startsWith('0')) {
+      cleanPhone = cleanPhone.slice(1);
+    }
     if (cleanPhone.length < 9 || cleanPhone.length > 13) {
-      setRegError('Nomor telepon harus antara 9 hingga 13 digit angka.');
+      setRegError('Nomor telepon harus antara 9 hingga 13 digit angka (setelah +62).');
       return;
     }
 
@@ -202,29 +302,54 @@ export const AuthPage: React.FC = () => {
     setIsRegisterLoading(true);
 
     try {
+      const fullName = `${regFirstName.trim()} ${regSurname.trim()}`.trim();
+      const formattedPhone = `+62${cleanPhone}`;
+
       const { data, error } = await supabase.auth.signUp({
         email: regEmail.trim(),
         password: regPassword,
         options: {
+          emailRedirectTo: `${window.location.origin}/auth`,
           data: {
+            full_name: fullName,
             first_name: regFirstName.trim(),
             surname: regSurname.trim(),
-            phone_number: cleanPhone,
+            phone_number: formattedPhone,
+            role: 'member',
+            membership_status: 'free',
           },
         },
       });
 
       if (error) throw error;
 
-      if (data?.user) {
-        setCurrentUser(data.user);
+      // Detect duplicate email when Supabase Confirm Email is enabled
+      if (data?.user?.identities && data.user.identities.length === 0) {
+        setRegError('Email ini sudah terdaftar. Silakan masuk melalui halaman Sign In.');
+        return;
       }
 
-      // Email Confirmation Link notification (No 6-digit OTP modal)
-      setRegSuccess('Pendaftaran berhasil. Silahkan Login Ulang');
+      if (data?.user) {
+        setCurrentUser(data.user);
+
+        // If session is immediately active (Confirm Email OFF), save to public.profiles right away
+        if (data.session) {
+          await ensureUserProfile(data.user, {
+            full_name: fullName,
+            phone_number: formattedPhone,
+          });
+        }
+      }
+
       setLoginEmail(regEmail.trim());
       setRegPassword('');
       setRegConfirmPassword('');
+      setRegSuccess(
+        data?.session
+          ? 'Pendaftaran berhasil dan profil tersimpan! Silakan Login.'
+          : 'Pendaftaran berhasil! Silakan cek inbox/spam email Anda untuk klik link verifikasi, lalu Login ulang.'
+      );
+      setView('login');
     } catch (err: any) {
       setRegError(err?.message || 'Gagal melakukan pendaftaran. Silakan coba lagi.');
     } finally {
@@ -299,6 +424,16 @@ export const AuthPage: React.FC = () => {
             }
           }}
         />
+
+        {/* Env Warning Banner */}
+        {!isSupabaseConfigured && (
+          <div className="mb-4 bg-red-100/95 border border-red-400 text-red-950 text-xs rounded-xl p-3 flex items-start gap-2 shadow-sm">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-700" />
+            <span>
+              Konfigurasi <code>VITE_SUPABASE_URL</code> / <code>VITE_SUPABASE_ANON_KEY</code> belum terbaca. Pastikan file <code>.env</code> sudah terisi lalu restart server.
+            </span>
+          </div>
+        )}
 
         {/* ---------------------------------------------------- */}
         {/* VIEW 1: LOGIN ("Welcome back")                      */}
@@ -431,6 +566,7 @@ export const AuthPage: React.FC = () => {
                 onClick={() => {
                   setView('register');
                   setLoginError(null);
+                  setRegSuccess(null);
                 }}
                 className="text-emerald-900 hover:text-emerald-700 font-semibold underline transition cursor-pointer"
               >

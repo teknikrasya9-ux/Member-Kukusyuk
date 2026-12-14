@@ -30,16 +30,40 @@ export const PaymentWaitingPage: React.FC = () => {
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [hasTriggeredConfetti, setHasTriggeredConfetti] = useState<boolean>(false);
 
-  // Fetch current user's subscription
+  // Fetch current user's subscription (direct vip_payments query + RPC fallback)
   const fetchStatus = async (showLoading = false) => {
     if (showLoading) setIsRefreshing(true);
     try {
-      const { data, error } = await supabase.rpc('get_my_vip_subscription');
-      if (data) {
-        setSubscription(data as VipSubscription);
+      let latestSub: VipSubscription | null = null;
+
+      const { data: userData } = await supabase.auth.getUser();
+      const user = userData?.user;
+
+      if (user) {
+        const { data: rows } = await supabase
+          .from('vip_payments')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false })
+          .limit(1);
+
+        if (rows && rows.length > 0) {
+          latestSub = rows[0] as VipSubscription;
+        }
+      }
+
+      if (!latestSub) {
+        const { data } = await supabase.rpc('get_my_vip_subscription');
+        if (data) {
+          latestSub = data as VipSubscription;
+        }
+      }
+
+      if (latestSub) {
+        setSubscription(latestSub);
 
         // If approved and confetti not yet triggered
-        if (data.status === 'approved' && !hasTriggeredConfetti) {
+        if (latestSub.status === 'approved' && !hasTriggeredConfetti) {
           setHasTriggeredConfetti(true);
           try {
             confetti({
@@ -74,10 +98,10 @@ export const PaymentWaitingPage: React.FC = () => {
 
   // WhatsApp quick confirmation message
   const getWhatsAppMessage = () => {
-    const id = subscription?.id || 'VIP-202611-BARU';
+    const id = subscription?.id || 'VIP-PROSES';
     const name = subscription?.full_name || 'Member';
-    const amount = (subscription?.amount || 60000).toLocaleString('id-ID');
-    return `Halo%20Admin%20Kukusyuk-CampusFit,%20saya%20(${name})%20sudah%20melakukan%20pembayaran%20VIP%20Member%20sebesar%20Rp${amount}%20dengan%20ID%20${id}.%20Mohon%20bantuannya%20untuk%20verifikasi.%20Terima%20kasih!`;
+    const amount = (subscription?.final_amount ?? subscription?.amount ?? 60000).toLocaleString('id-ID');
+    return `Halo%20Admin%20Kukusyuk-CampusFit,%20saya%20(${encodeURIComponent(name)})%20sudah%20melakukan%20pembayaran%20VIP%20Member%20sebesar%20Rp${amount}%20dengan%20ID%20${id}.%20Mohon%20bantuannya%20untuk%20verifikasi.%20Terima%20kasih!`;
   };
 
   return (
@@ -155,23 +179,27 @@ export const PaymentWaitingPage: React.FC = () => {
               <div className="flex items-center justify-between border-b border-gray-200 pb-2">
                 <span className="text-gray-500 font-medium">ID Pengajuan:</span>
                 <span className="font-mono font-bold text-gray-900">
-                  {subscription?.id || 'VIP-202611-PROSES'}
+                  {subscription?.id || (isLoading ? 'Memuat...' : '-')}
                 </span>
               </div>
 
               <div className="flex items-center justify-between border-b border-gray-200 pb-2">
                 <span className="text-gray-500 font-medium">Nama Lengkap:</span>
-                <span className="font-bold text-gray-900">{subscription?.full_name || 'Budi Santoso'}</span>
+                <span className="font-bold text-gray-900">{subscription?.full_name || '-'}</span>
               </div>
 
               <div className="flex items-center justify-between border-b border-gray-200 pb-2">
                 <span className="text-gray-500 font-medium">No. WhatsApp:</span>
-                <span className="font-bold text-emerald-900">{subscription?.phone_number || '+6281234567890'}</span>
+                <span className="font-bold text-emerald-900">
+                  {subscription?.whatsapp || subscription?.phone_number || '-'}
+                </span>
               </div>
 
               <div className="flex items-center justify-between border-b border-gray-200 pb-2">
                 <span className="text-gray-500 font-medium">Alamat Email:</span>
-                <span className="font-medium text-gray-800">{subscription?.active_email || 'mahasiswa@campusfit.id'}</span>
+                <span className="font-medium text-gray-800">
+                  {subscription?.email || subscription?.active_email || '-'}
+                </span>
               </div>
 
               <div className="flex items-center justify-between border-b border-gray-200 pb-2">
@@ -184,7 +212,7 @@ export const PaymentWaitingPage: React.FC = () => {
               <div className="flex items-center justify-between pt-1">
                 <span className="text-gray-700 font-bold">Total Pembayaran:</span>
                 <span className="text-base font-extrabold text-emerald-950">
-                  Rp {(subscription?.amount || 60000).toLocaleString('id-ID')}
+                  Rp {(subscription?.final_amount ?? subscription?.amount ?? 60000).toLocaleString('id-ID')}
                 </span>
               </div>
             </div>
@@ -285,7 +313,7 @@ export const PaymentWaitingPage: React.FC = () => {
             {/* Action to Start Ordering */}
             <div className="pt-2">
               <button
-                onClick={() => navigate('/introduction')}
+                onClick={() => navigate('/dashboard')}
                 className="w-full bg-zinc-900 hover:bg-zinc-800 text-white font-bold text-base rounded-2xl py-4 px-6 shadow-xl transition flex items-center justify-center gap-2 cursor-pointer"
               >
                 <span>Mulai Nikmati Manfaat VIP Member</span>

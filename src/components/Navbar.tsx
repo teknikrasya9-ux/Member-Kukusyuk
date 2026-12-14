@@ -27,8 +27,21 @@ export const Navbar: React.FC = () => {
           setCurrentProfile(null);
         }
         try {
-          const res = await supabase.rpc('get_my_vip_subscription');
-          const sub = res?.data;
+          let sub: any = null;
+          const { data: rows } = await supabase
+            .from('vip_payments')
+            .select('status')
+            .eq('user_id', data.user.id)
+            .order('created_at', { ascending: false })
+            .limit(1);
+
+          if (rows && rows.length > 0) {
+            sub = rows[0];
+          } else {
+            const res = await supabase.rpc('get_my_vip_subscription');
+            sub = res?.data;
+          }
+
           // Only show if user has an active submission with waiting_confirmation or pending status
           if (sub && (sub.status === 'waiting_confirmation' || sub.status === 'pending')) {
             setHasWaitingVerification(true);
