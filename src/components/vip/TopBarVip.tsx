@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { UserProfile, DropoffTracker } from '../../types/vip';
 import { getInitials } from './SidebarVip';
 import { isStrictAdmin } from '../../lib/supabaseClient';
+import { AutoLocationTimeBadge } from './AutoLocationTimeBadge';
 
 interface TopBarVipProps {
   profile: UserProfile;
@@ -22,8 +23,7 @@ export const TopBarVip: React.FC<TopBarVipProps> = ({
   const navigate = useNavigate();
   const waBotNumber = import.meta.env.VITE_WA_ADMIN_NUMBER || '6285640743918';
 
-  const lobbyDisplay = profile.faculty_lobby || activeTracker?.faculty_lobby || 'Lobi FEB, UPN Veteran Jatim';
-  const timeBadge = activeTracker?.delivery_time_badge || 'Hari Ini 11:45';
+  const lobbyDisplay = profile.faculty_lobby || activeTracker?.faculty_lobby || 'Surabaya';
 
   return (
     <header
@@ -53,17 +53,8 @@ export const TopBarVip: React.FC<TopBarVipProps> = ({
       </div>
 
       <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-        {/* Dropoff Location Pill */}
-        <div className="glass-light px-3.5 py-1.5 rounded-full flex items-center space-x-2 text-xs font-medium text-stone-700 shadow-sm border border-stone-200">
-          <span className="text-rose-500">
-            <i className="fa-solid fa-location-dot"></i>
-          </span>
-          <span className="truncate max-w-[180px] sm:max-w-[220px]">{lobbyDisplay}</span>
-          <span className="text-stone-400">|</span>
-          <span className="text-emerald-700 font-semibold text-[11px] bg-emerald-100 px-1.5 py-0.5 rounded">
-            {timeBadge}
-          </span>
-        </div>
+        {/* Auto-Detected Location & Real-Time Clock Pill */}
+        <AutoLocationTimeBadge fallbackLocation={lobbyDisplay} timeFormat="full" />
 
         {/* VIP Member Badge */}
         <span className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 shadow-xs">

@@ -396,14 +396,14 @@ export const AuthPage: React.FC = () => {
   }
 
   return (
-    <div className="relative min-h-screen w-full flex items-center justify-center p-4 sm:p-6 md:p-10 overflow-x-hidden">
-      {/* 1. Full-screen Background Image with bg-cover bg-center bg-no-repeat and overlay bg-black/15 */}
+    <div className="relative min-h-screen w-full flex items-center justify-center pt-20 pb-8 px-4 sm:px-6 md:px-10 overflow-x-hidden">
+      {/* 1. Full-screen Background Image with bg-cover bg-center bg-no-repeat and overlay */}
       <div
         className="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat min-h-screen w-full"
         style={{ backgroundImage: "url('/bg-auth.jpg'), url('/images/bg-auth.jpg')" }}
       >
-        {/* Soft subtle overlay bg-black/15 for crystal clear, luxurious glassmorphism effect */}
-        <div className="absolute inset-0 bg-black/15 pointer-events-none" />
+        {/* Soft subtle overlay in light mode, deeper overlay in dark mode */}
+        <div className="absolute inset-0 bg-black/15 dark:bg-black/55 transition-colors duration-300 pointer-events-none" />
       </div>
 
       {/* 2. Glassmorphism Card */}
@@ -670,12 +670,12 @@ export const AuthPage: React.FC = () => {
                   <label className="block text-xs font-bold text-gray-800 uppercase tracking-wider mb-0.5">
                     Phone Number <span className="text-red-600 font-bold">*</span>
                   </label>
-                  <div className="flex items-center gap-1.5 border-b border-gray-700/60 pb-1 focus-within:border-black transition">
-                    <div className="flex items-center gap-1.5 bg-white/95 px-2 py-0.5 rounded-full shadow-sm border border-gray-300 shrink-0">
-                      <div className="w-3.5 h-3.5 rounded-full bg-white border border-gray-400 flex items-center justify-center text-[9px] font-bold text-emerald-700">
+                  <div className="flex items-center gap-1.5 border-b border-gray-700/60 dark:border-white/30 pb-1 focus-within:border-black dark:focus-within:border-emerald-400 transition">
+                    <div className="flex items-center gap-1.5 bg-white/95 dark:bg-zinc-800 px-2 py-0.5 rounded-full shadow-sm border border-gray-300 dark:border-zinc-600 shrink-0">
+                      <div className="w-3.5 h-3.5 rounded-full bg-white dark:bg-zinc-900 border border-gray-400 dark:border-zinc-500 flex items-center justify-center text-[9px] font-bold text-emerald-700 dark:text-emerald-400">
                         •
                       </div>
-                      <span className="text-xs font-bold text-gray-800">+62</span>
+                      <span className="text-xs font-bold text-gray-800 dark:text-zinc-100">+62</span>
                     </div>
                     <span className="text-gray-400 font-light text-xs">~</span>
                     <input
@@ -689,7 +689,7 @@ export const AuthPage: React.FC = () => {
                       }}
                       placeholder="812345678"
                       required
-                      className="w-full bg-transparent outline-none text-gray-900 placeholder-gray-600 text-sm py-1 font-medium"
+                      className="w-full bg-transparent outline-none text-gray-900 dark:text-zinc-100 placeholder-gray-600 dark:placeholder-zinc-400 text-sm py-1 font-medium"
                     />
                   </div>
                 </div>

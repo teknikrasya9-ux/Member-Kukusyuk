@@ -83,6 +83,15 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
 
   const firstName = (profile.full_name || 'Member').split(' ')[0];
 
+  const vipDaysLeft = profile.vip_expires_at
+    ? Math.max(
+        1,
+        Math.ceil(
+          (new Date(profile.vip_expires_at).getTime() - Date.now()) / (1000 * 60 * 60 * 24)
+        )
+      )
+    : 30;
+
   const freeOngkirCode =
     promoCodes.find((p) => p.code.toUpperCase().includes('ONGKIR'))?.code || 'FREEONGKIRSBY';
   const vipHematPromo =
@@ -105,43 +114,68 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     <div id="tab-overview" className="vip-tab-content space-y-8 block">
       {/* BEGIN: HeroWelcomeBanner */}
       <section
-        className="mb-8 rounded-3xl bg-gradient-to-r from-stone-900 via-stone-800 to-amber-950 p-6 md:p-8 text-white relative overflow-hidden shadow-xl border border-stone-700/60"
+        className="mb-8 rounded-3xl bg-gradient-to-br from-stone-950 via-stone-900 to-amber-950 p-5 sm:p-6 lg:p-7 text-white relative overflow-hidden shadow-xl border border-stone-700/70"
         data-purpose="hero-vip-welcome"
       >
-        <div className="absolute -right-10 -bottom-10 w-80 h-80 rounded-full bg-amber-500/10 blur-3xl pointer-events-none"></div>
-        <div className="absolute left-1/3 -top-12 w-64 h-64 rounded-full bg-emerald-500/10 blur-2xl pointer-events-none"></div>
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
-          {/* Left Hero Content */}
-          <div className="max-w-xl space-y-4">
-            <div className="inline-flex items-center space-x-2 bg-stone-800/80 border border-stone-700 px-3 py-1 rounded-full text-[11px] text-amber-300 font-medium tracking-wide">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
-              <span>Fasilitas Member Aktif • Bulan ke-{profile.vip_month_count || 1} Berlangganan</span>
+        {/* Subtle Dot Grid & Ambient Glows */}
+        <div
+          className="absolute inset-0 opacity-25 pointer-events-none"
+          style={{
+            backgroundImage: 'radial-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1px)',
+            backgroundSize: '20px 20px',
+          }}
+        ></div>
+        <div className="absolute -right-12 -bottom-12 w-80 h-80 rounded-full bg-amber-500/15 blur-3xl pointer-events-none"></div>
+        <div className="absolute left-1/3 -top-16 w-72 h-72 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none"></div>
+
+        <div className="relative z-10 grid grid-cols-1 md:grid-cols-12 gap-5 lg:gap-6 items-stretch">
+          {/* Column 1 (5/12 on xl): Greeting, Facility Badges & Primary CTAs */}
+          <div className="md:col-span-12 xl:col-span-5 flex flex-col justify-between space-y-4">
+            <div className="space-y-3.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center space-x-2 bg-stone-800/90 border border-stone-700 px-3 py-1 rounded-full text-[11px] text-amber-300 font-medium tracking-wide">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+                  <span>
+                    Fasilitas Member Aktif • Bulan ke-{profile.vip_month_count || 1} Berlangganan
+                  </span>
+                </div>
+                <span className="inline-flex items-center bg-white/10 border border-white/15 px-2.5 py-1 rounded-full text-[10px] font-mono font-bold text-stone-200">
+                  {profile.member_code || '#VIP-CAMPUSFIT'}
+                </span>
+              </div>
+
+              <h1 className="text-2xl sm:text-3xl lg:text-[34px] font-extrabold tracking-tight text-white leading-tight">
+                Selamat Datang di Klub VIP,
+                <br />
+                <span className="bg-gradient-to-r from-amber-400 via-amber-300 to-emerald-400 bg-clip-text text-transparent">
+                  Kakak {profile.full_name}! 🎉
+                </span>
+              </h1>
+
+              <p className="text-xs sm:text-sm text-stone-300 leading-relaxed">
+                Nikmati 8 fasilitas eksklusif Kukusyuk CampusFit untuk dukung fokus kuliah dan hidup sehatmu tanpa repot masak atau cuci piring di kos.
+              </p>
+
+              {/* Active Perks Pills */}
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                <span className="inline-flex items-center text-[11px] bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 px-2.5 py-1 rounded-lg font-medium">
+                  <i className="fa-solid fa-check mr-1.5 text-[10px]"></i> Bebas Ongkir Surabaya Aktif
+                </span>
+                <span className="inline-flex items-center text-[11px] bg-amber-950/80 border border-amber-500/40 text-amber-300 px-2.5 py-1 rounded-lg font-medium">
+                  <i className="fa-solid fa-check mr-1.5 text-[10px]"></i> Kuota Early Access PO Terbuka
+                </span>
+                <span className="inline-flex items-center text-[11px] bg-stone-800/90 border border-stone-600/70 text-stone-200 px-2.5 py-1 rounded-lg font-medium">
+                  <i className="fa-solid fa-robot mr-1.5 text-[10px] text-emerald-400"></i> NutriBot AI 24/7
+                </span>
+              </div>
             </div>
-            <h1 className="text-2xl md:text-3xl lg:text-4xl font-extrabold tracking-tight text-white leading-tight">
-              Selamat Datang di Klub VIP,
-              <br />
-              <span className="bg-gradient-to-r from-amber-400 to-emerald-400 bg-clip-text text-transparent">
-                Kakak {profile.full_name}! 🎉
-              </span>
-            </h1>
-            <p className="text-sm text-stone-300 leading-relaxed">
-              Nikmati 8 fasilitas eksklusif Kukusyuk CampusFit untuk dukung fokus kuliah dan hidup sehatmu tanpa repot masak atau cuci piring di kos.
-            </p>
-            {/* Badges */}
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <span className="inline-flex items-center text-xs bg-emerald-950/70 border border-emerald-500/40 text-emerald-300 px-3 py-1 rounded-lg font-medium">
-                <i className="fa-solid fa-check mr-1.5 text-[10px]"></i> Bebas Ongkir Surabaya Aktif
-              </span>
-              <span className="inline-flex items-center text-xs bg-amber-950/70 border border-amber-500/40 text-amber-300 px-3 py-1 rounded-lg font-medium">
-                <i className="fa-solid fa-check mr-1.5 text-[10px]"></i> Kuota Early Access PO Terbuka
-              </span>
-            </div>
+
             {/* CTAs */}
-            <div className="flex flex-wrap items-center gap-3 pt-3">
+            <div className="flex flex-wrap items-center gap-2.5 pt-2">
               <button
                 type="button"
                 onClick={() => onSwitchTab('batch-po')}
-                className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-stone-950 font-bold px-5 py-2.5 rounded-xl shadow-lg shadow-amber-500/25 transition-all text-xs flex items-center space-x-2 cursor-pointer"
+                className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-stone-950 font-bold px-4 py-2.5 rounded-xl shadow-lg shadow-amber-500/25 transition-all text-xs flex items-center space-x-2 cursor-pointer"
               >
                 <span>Pesan Batch VIP Minggu Ini</span>
                 <i className="fa-solid fa-arrow-right text-[11px]"></i>
@@ -149,30 +183,192 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               <button
                 type="button"
                 onClick={() => onSwitchTab('dropoff')}
-                className="bg-stone-800/80 hover:bg-stone-700/80 border border-stone-600 text-stone-200 font-medium px-4 py-2.5 rounded-xl text-xs transition-all flex items-center space-x-2 cursor-pointer"
+                className="bg-stone-800/90 hover:bg-stone-700/90 border border-stone-600 text-stone-100 font-medium px-3.5 py-2.5 rounded-xl text-xs transition-all flex items-center space-x-2 cursor-pointer"
               >
-                <i className="fa-regular fa-clock"></i>
+                <i className="fa-regular fa-clock text-amber-400"></i>
                 <span>Jadwal Drop-off Hari Ini</span>
               </button>
             </div>
           </div>
 
-          {/* Right Hero Image Preview */}
-          <div className="relative shrink-0 flex items-center justify-center">
-            <div className="relative w-64 h-64 md:w-72 md:h-72">
-              <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-amber-500 to-emerald-400 opacity-20 blur-xl"></div>
-              <img
-                alt="Healthy steamed meal prep box Kukusyuk CampusFit"
-                className="w-full h-full object-cover rounded-3xl shadow-2xl border-2 border-stone-600/80 rotate-1 hover:rotate-0 transition-transform duration-300"
-                src={
-                  batchMenu.image_url ||
-                  'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=900&q=80'
-                }
-              />
-              <div className="absolute -bottom-3 -left-3 bg-stone-900/95 backdrop-blur-md border border-emerald-500/40 text-stone-200 px-3.5 py-1.5 rounded-xl shadow-lg flex items-center space-x-2 text-xs">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span className="font-semibold text-emerald-400">Fresh Steamed</span>
-                <span className="text-stone-400 text-[10px]">11:30 WIB</span>
+          {/* Column 2 (4/12 on xl): Digital VIP Pass & Live 2x2 Status Bento (Fills Center Space) */}
+          <div className="md:col-span-7 xl:col-span-4 flex flex-col justify-between gap-3">
+            {/* Digital VIP Pass Strip */}
+            <div className="rounded-2xl bg-white/[0.07] backdrop-blur-md border border-white/15 p-3.5 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-stone-950 flex items-center justify-center shrink-0 shadow-md">
+                  <i className="fa-solid fa-crown text-sm"></i>
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
+                      VIP Healthy Pass
+                    </span>
+                    <span className="text-[9px] bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-1.5 py-0.2 rounded font-bold">
+                      AKTIF
+                    </span>
+                  </div>
+                  <p className="text-xs font-bold text-white truncate mt-0.5">
+                    {profile.faculty_lobby || activeTracker?.faculty_lobby || 'Lobi Kampus Surabaya'}
+                  </p>
+                  <p className="text-[10px] text-stone-400 truncate">
+                    {profile.campus_name || activeTracker?.campus_label || 'UNAIR & ITS Area'} •{' '}
+                    {profile.vip_plan_label || 'Member VIP'}
+                  </p>
+                </div>
+              </div>
+              <div className="text-right shrink-0 bg-stone-950/60 border border-white/10 px-2.5 py-1.5 rounded-xl">
+                <span className="block text-sm font-black text-amber-300 leading-none">
+                  {vipDaysLeft} Hari
+                </span>
+                <span className="text-[9px] text-stone-400 font-medium">Masa Aktif</span>
+              </div>
+            </div>
+
+            {/* 2x2 Live Quick Metrics Grid */}
+            <div className="grid grid-cols-2 gap-2.5 flex-1">
+              {/* Tile 1: Daily Calories */}
+              <button
+                type="button"
+                onClick={() => onSwitchTab('tracker')}
+                className="text-left rounded-2xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/10 p-3 transition-all flex flex-col justify-between cursor-pointer group"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-semibold text-stone-300">Kalori Hari Ini</span>
+                  <i className="fa-solid fa-fire text-amber-400 text-xs group-hover:scale-110 transition-transform"></i>
+                </div>
+                <div className="mt-1.5">
+                  <p className="text-sm font-extrabold text-white leading-tight">
+                    {todayCalories.toLocaleString('id-ID')}{' '}
+                    <span className="text-[10px] font-normal text-stone-400">
+                      / {targetCalories} kcal
+                    </span>
+                  </p>
+                  <div className="w-full bg-stone-800 h-1.5 rounded-full overflow-hidden mt-1.5">
+                    <div
+                      className="bg-emerald-400 h-1.5 rounded-full"
+                      style={{ width: `${caloriePct}%` }}
+                    ></div>
+                  </div>
+                </div>
+              </button>
+
+              {/* Tile 2: Batch PO Quota */}
+              <button
+                type="button"
+                onClick={() => onSwitchTab('batch-po')}
+                className="text-left rounded-2xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/10 p-3 transition-all flex flex-col justify-between cursor-pointer group"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-semibold text-stone-300">Sisa Kuota PO</span>
+                  <i className="fa-solid fa-bolt text-emerald-400 text-xs group-hover:scale-110 transition-transform"></i>
+                </div>
+                <div className="mt-1.5">
+                  <p className="text-sm font-extrabold text-white leading-tight">
+                    {remainingSlots} Slot{' '}
+                    <span className="text-[10px] font-normal text-stone-400">
+                      / {batchMenu.total_quota}
+                    </span>
+                  </p>
+                  <div className="w-full bg-stone-800 h-1.5 rounded-full overflow-hidden mt-1.5">
+                    <div
+                      className="bg-amber-400 h-1.5 rounded-full"
+                      style={{ width: `${quotaPct}%` }}
+                    ></div>
+                  </div>
+                </div>
+              </button>
+
+              {/* Tile 3: Drop-off ETA */}
+              <button
+                type="button"
+                onClick={() => onSwitchTab('dropoff')}
+                className="text-left rounded-2xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/10 p-3 transition-all flex flex-col justify-between cursor-pointer group"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-semibold text-stone-300">Drop-off Lobi</span>
+                  <i className="fa-solid fa-motorcycle text-emerald-400 text-xs group-hover:translate-x-0.5 transition-transform"></i>
+                </div>
+                <div className="mt-1.5">
+                  <p className="text-sm font-extrabold text-emerald-300 leading-tight">
+                    {activeTracker?.eta_exact || '11:50'} WIB
+                  </p>
+                  <p className="text-[10px] text-stone-400 truncate mt-0.5">
+                    {activeTracker?.campus_label || 'UNAIR Kampus B'}
+                  </p>
+                </div>
+              </button>
+
+              {/* Tile 4: Vouchers & Free Snack */}
+              <button
+                type="button"
+                onClick={() => onSwitchTab('promo')}
+                className="text-left rounded-2xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/10 p-3 transition-all flex flex-col justify-between cursor-pointer group"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-semibold text-stone-300">Dompet Benefit</span>
+                  <i className="fa-solid fa-ticket text-amber-400 text-xs group-hover:scale-110 transition-transform"></i>
+                </div>
+                <div className="mt-1.5">
+                  <p className="text-sm font-extrabold text-amber-300 leading-tight">
+                    {Math.max(2, promoCodes.length)} Voucher
+                  </p>
+                  <p className="text-[10px] text-stone-400 truncate mt-0.5">
+                    {brainFoodClaim ? 'Brain Food Terklaim ✓' : '+ 1 Free Brain Food'}
+                  </p>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          {/* Column 3 (3/12 on xl): Integrated Featured Steamed Menu Card */}
+          <div className="md:col-span-5 xl:col-span-3 flex">
+            <div className="w-full rounded-2xl bg-stone-900/90 backdrop-blur-md border border-white/15 overflow-hidden shadow-2xl flex flex-col justify-between group">
+              <div className="relative h-40 sm:h-44 xl:h-36 w-full overflow-hidden">
+                <img
+                  alt="Healthy steamed meal prep box Kukusyuk CampusFit"
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  src={
+                    batchMenu.image_url ||
+                    'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=900&q=80'
+                  }
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-stone-950 via-stone-950/25 to-transparent"></div>
+
+                <div className="absolute top-2.5 left-2.5 bg-stone-950/85 backdrop-blur-md border border-emerald-500/40 text-stone-200 px-2.5 py-1 rounded-lg shadow flex items-center space-x-1.5 text-[10px]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                  <span className="font-bold text-emerald-400">Fresh Steamed</span>
+                  <span className="text-stone-400">11:30 WIB</span>
+                </div>
+
+                <span className="absolute top-2.5 right-2.5 bg-amber-500/95 text-stone-950 font-extrabold text-[10px] px-2 py-0.5 rounded-md shadow">
+                  {activeTracker?.thermal_temp_c || 68}°C
+                </span>
+
+                <span className="absolute bottom-2 left-3 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                  ★ {batchMenu.batch_label}
+                </span>
+              </div>
+
+              <div className="p-3.5 flex-1 flex flex-col justify-between space-y-2.5">
+                <div>
+                  <h2 className="text-xs font-bold text-white line-clamp-2 leading-snug">
+                    {batchMenu.title}
+                  </h2>
+                  <p className="text-[10px] text-stone-400 mt-1">
+                    {batchMenu.period_label} • {batchMenu.closes_at}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={onOpenBookingModal}
+                  disabled={remainingSlots <= 0}
+                  className="w-full bg-white/10 hover:bg-amber-500 hover:text-stone-950 disabled:opacity-50 text-white border border-white/15 hover:border-amber-400 font-bold text-[11px] py-2 px-3 rounded-xl transition-all flex items-center justify-between cursor-pointer"
+                >
+                  <span>{remainingSlots > 0 ? 'Booking Menu Ini' : 'Kuota Penuh'}</span>
+                  <i className="fa-solid fa-arrow-right text-[10px]"></i>
+                </button>
               </div>
             </div>
           </div>

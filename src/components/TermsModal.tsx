@@ -16,7 +16,7 @@ export const TermsModal: React.FC<TermsModalProps> = ({ isOpen, onClose, onAgree
       <div className="absolute inset-0" onClick={onClose} />
 
       {/* Modal Container */}
-      <div className="relative w-full max-w-2xl bg-white/95 backdrop-blur-xl border border-white/60 rounded-3xl p-6 sm:p-8 shadow-2xl z-10 text-gray-900 flex flex-col max-h-[85vh]">
+      <div className="relative w-full max-w-2xl glass-modal rounded-3xl p-6 sm:p-8 shadow-2xl z-10 text-gray-900 flex flex-col max-h-[85vh]">
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-gray-200 shrink-0">
           <div className="flex items-center gap-3">

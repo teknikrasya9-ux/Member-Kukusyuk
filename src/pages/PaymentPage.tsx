@@ -651,8 +651,8 @@ export const PaymentPage: React.FC = () => {
               </div>
             </div>
 
-            {/* QRIS Display Card */}
-            <div className="bg-white rounded-2xl p-5 border border-gray-300 shadow-md text-center">
+            {/* QRIS Display Card (kept bright white for reliable camera scanning) */}
+            <div className="qris-light-card bg-white rounded-2xl p-5 border border-gray-300 shadow-md text-center">
               {/* QRIS Header */}
               <div className="flex items-center justify-between border-b border-gray-200 pb-3 mb-4">
                 <div className="text-left">

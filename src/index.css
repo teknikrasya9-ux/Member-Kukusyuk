@@ -10,20 +10,86 @@
 }
 
 /* Custom Glassmorphism styles */
+html {
+  color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
 .glass-panel {
-  background: rgba(255, 255, 255, 0.42);
+  background: rgba(255, 255, 255, 0.56);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.65);
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.3);
+  transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+}
+
+html.dark .glass-panel {
+  background: rgba(18, 18, 24, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  color: #f4f4f5;
 }
 
 .glass-modal {
-  background: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.9);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid rgba(255, 255, 255, 0.7);
   box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.4);
+  transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+}
+
+html.dark .glass-modal {
+  background: rgba(24, 24, 30, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f4f4f5;
+}
+
+/* Dark theme adaptive rules inside .glass-panel & .glass-modal */
+html.dark .glass-panel :is(.bg-white\/40, .bg-white\/50, .bg-white\/60, .bg-white\/70, .bg-white\/80, .bg-white\/90),
+html.dark .glass-modal :is(.bg-white\/40, .bg-white\/50, .bg-white\/60, .bg-white\/70, .bg-white\/80, .bg-white\/90) {
+  background-color: rgba(24, 24, 30, 0.68);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+html.dark .glass-panel :is(.border-white\/60, .border-white\/70, .border-white\/80, .border-gray-200, .border-gray-200\/70, .border-gray-300, .border-gray-300\/70, .border-gray-300\/80),
+html.dark .glass-modal :is(.border-gray-200, .border-gray-200\/70, .border-gray-300) {
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+html.dark .glass-panel :is(.text-gray-900, .text-gray-800):not(.qris-light-card *),
+html.dark .glass-modal :is(.text-gray-900, .text-gray-800) {
+  color: #f9fafb;
+}
+
+html.dark .glass-panel :is(.text-gray-700, .text-gray-700\/90, .text-gray-600):not(.qris-light-card *),
+html.dark .glass-modal :is(.text-gray-700, .text-gray-600) {
+  color: #d4d4d8;
+}
+
+html.dark .glass-panel .text-gray-500:not(.qris-light-card *),
+html.dark .glass-modal .text-gray-500 {
+  color: #a1a1aa;
+}
+
+html.dark .glass-panel :is(.text-emerald-950, .text-emerald-900):not([class*="bg-emerald-"] *):not([class*="bg-emerald-"]),
+html.dark .glass-modal :is(.text-emerald-950, .text-emerald-900):not([class*="bg-emerald-"] *):not([class*="bg-emerald-"]) {
+  color: #6ee7b7;
+}
+
+html.dark .glass-panel button.bg-zinc-900,
+html.dark .glass-modal button.bg-zinc-900 {
+  background-color: #10b981;
+  color: #052e16;
+}
+
+html.dark .glass-panel button.bg-zinc-900:hover,
+html.dark .glass-modal button.bg-zinc-900:hover {
+  background-color: #34d399;
 }
 
 .glass-dark {
@@ -81,5 +147,24 @@
 .mockup-underline-input::placeholder {
   color: #6b7280;
   font-weight: 400;
+}
+
+html.dark .mockup-underline-input {
+  color: #f9fafb;
+  border-bottom-color: rgba(255, 255, 255, 0.32);
+}
+
+html.dark .mockup-underline-input:focus {
+  border-bottom-color: #34d399;
+  box-shadow: 0 1px 0 0 #34d399;
+}
+
+html.dark .mockup-underline-input::placeholder {
+  color: #9ca3af;
+}
+
+html.dark select.mockup-underline-input option {
+  background-color: #18181b;
+  color: #f9fafb;
 }
 
