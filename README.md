@@ -7,9 +7,7 @@ Website katering makanan kukus sehat kampus dengan autentikasi lengkap, alur pen
 ## 🔐 Kredensial Akses Administrator Resmi
 
 - **URL Halaman Login Admin**: `/admin/login`
-- **Tombol Pintas Publik**: Floating button *"Admin Panel"* dengan ikon gembok/shield di **pojok kanan bawah** halaman Login/Register (`fixed bottom-4 right-4 z-50`).
-- **Email Resmi**: `fanshans99@gmail.com`
-- **Password Resmi**: `KingBalakung77`
+- **Tombol Pintas Publik**: Floating button *"Admin Panel"* dengan ikon gembok/shield di **pojok kanan bawah** halaman Login/Register (`fixed bottom-4 right-4 z-50`). 
 - **Validasi Keamanan Khusus**:
   - Hanya email `fanshans99@gmail.com` yang diizinkan masuk ke portal admin. Jika ada email lain mencoba login, sistem menolak dengan pesan: *"Akses Ditolak: Hanya email Admin resmi yang diizinkan masuk."*
   - Dashboard `/admin/dashboard` terproteksi penuh; jika sesi belum terotentikasi sebagai Admin, otomatis dialihkan kembali ke `/admin/login`.
