@@ -249,43 +249,6 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
       </section>
       {/* END: HeroWelcomeBanner */}
 
-      {/* Conditional Active Order Drop-off Banner (ONLY appears automatically AFTER user places an order!) */}
-      {latestOrder && activeDropoffLocation && (
-        <section
-          className="bg-white rounded-2xl border border-emerald-200 p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-          data-purpose="active-order-dropoff-banner"
-        >
-          <div className="flex items-start sm:items-center gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-              <i className="fa-solid fa-motorcycle text-lg" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                  Pengantaran Pesanan Aktif
-                </span>
-                <span className="text-xs font-mono font-bold text-stone-700">
-                  {latestOrder.order_code}
-                </span>
-              </div>
-              <h3 className="text-sm font-extrabold text-stone-900 mt-0.5">
-                Drop-off: {activeDropoffLocation}
-              </h3>
-              <p className="text-xs text-stone-500">
-                {latestOrder.menu_summary} ({latestOrder.total_boxes || 1} Boks)
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => onSwitchTab('dropoff')}
-            className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-colors shrink-0 cursor-pointer"
-          >
-            Lacak Pengantaran Real-Time →
-          </button>
-        </section>
-      )}
-
       {/* Main 3-Column Overview Grid: AI Assistant + Meal & Streak Tracker + VIP Priority Care */}
       <section data-purpose="overview-core-widgets">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
